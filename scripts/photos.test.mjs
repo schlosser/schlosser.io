@@ -16,14 +16,14 @@ function compile(input) {
 
 test("mixed rows share a rich caption and preserve their order", () => {
   const { node, photos } = compile(`<Photos>
-![One](./one.jpg)
-![](./two.jpg)
+  ![One](./one.jpg)
+  ![](./two.jpg)
 
-![](./three.jpg)
-![](./four.jpg)
-![](./five.jpg)
+  ![](./three.jpg)
+  ![](./four.jpg)
+  ![](./five.jpg)
 
-<Caption>A **bold** [link](/).</Caption>
+  <Caption>A **bold** [link](/).</Caption>
 </Photos>`);
   assert.deepEqual(
     photos.map((p) => p.src),

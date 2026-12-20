@@ -15,23 +15,19 @@ const name = capitalize(section);
 ---
 
 <section class="collection">
-  {mode !== "all" && (
-    <div class="collection-header">
-      <h2>
-        <span class="component">
-          <a href={href}>
-            {mode === "related" ? "More " : ""}
-            {name}
-          </a>
-        </span>
-      </h2>
-      {mode !== "related" && (
-        <a href={href} class="text-button">
-          More <span class="hide-mobile">{name}</span>
+  {mode !== "all" && <div class="collection-header">
+    <h2>
+      <span class="component">
+        <a href={href}>
+          {mode === "related" ? "More " : ""}
+          {name}
         </a>
-      )}
-    </div>
-  )}
+      </span>
+    </h2>
+    {mode !== "related" && <a href={href} class="text-button">
+      More <span class="hide-mobile">{name}</span>
+    </a>}
+  </div>}
   <div class:list={["boxes", { mini: mode === "mini" }]}>
     {mode === "feature" ? (
       <div class="feature-section">

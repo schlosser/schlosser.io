@@ -30,13 +30,11 @@ for (const post of (await posts()).filter((p) => category(p) === "travel")) {
 
 <section>
   <div class="image-set">
-    {Array.from({ length: 4 }, () => (
-      <div class="small">
-        {Array.from({ length: 4 }, () => (
-          <figure class="figure-placeholder"></figure>
-        ))}
-      </div>
-    ))}
+    {Array.from({ length: 4 }, () => <div class="small">
+      {Array.from({ length: 4 }, () => (
+        <figure class="figure-placeholder"></figure>
+      ))}
+    </div>)}
   </div>
 </section>
 <script

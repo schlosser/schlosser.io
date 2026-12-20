@@ -11,3 +11,7 @@ if [[ ! -x node_modules/.bin/astro || package-lock.json -nt node_modules/.instal
   touch node_modules/.installed
 fi
 node scripts/assets.mjs
+
+if command -v openvscode-server >/dev/null; then
+  node .niteshift/editor.mjs || echo "Editor setup failed. Retry with node .niteshift/editor.mjs" >&2
+fi

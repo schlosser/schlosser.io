@@ -30,9 +30,7 @@ const words = excerpt(post).trim().split(/\s+/);
     </h3>
     {featured && (
       <>
-        <p>
-          {words.slice(0, 50).join(" ")}{words.length > 50 ? "..." : ""}
-        </p>
+        <p>{words.slice(0, 50).join(" ")}{words.length > 50 ? "..." : ""}</p>
         <a class="button" href={url(post)}>Continue Reading</a>
       </>
     )}

@@ -21,20 +21,30 @@
     "parity": "node scripts/migration/parity.mjs",
     "test": "node --test scripts/*.test.mjs",
     "assets": "node scripts/assets.mjs",
-    "pretest": "node scripts/assets.mjs"
+    "pretest": "node scripts/assets.mjs",
+    "lint": "eslint src scripts *.mjs .niteshift/*.mjs",
+    "format": "prettier --write \"*.mjs\" \"{src,scripts,.niteshift}/**/*.{ts,mjs,astro}\"",
+    "format:check": "prettier --check \"*.mjs\" \"{src,scripts,.niteshift}/**/*.{ts,mjs,astro}\""
   },
   "engines": {
     "node": ">=22.23.4"
   },
   "devDependencies": {
-    "@types/node": "^22.20.8",
     "@astrojs/check": "^0.9.12",
-    "typescript": "^5.9.3",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "cheerio": "^1.2.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-astro": "^3.2.3",
+    "eslint-plugin-mdx": "^3.10.2",
+    "globals": "^17.15.0",
+    "jsonc-parser": "^3.3.1",
     "prettier": "^3.10.3",
     "prettier-plugin-astro": "^1.1.2",
-    "cheerio": "^1.2.0",
     "remark-mdx": "^3.1.1",
     "remark-parse": "^11.0.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0",
     "unified": "^11.0.5"
   },
   "overrides": {

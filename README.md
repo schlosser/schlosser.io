@@ -13,12 +13,16 @@ npm run dev
 
 The first run generates four sizes for each original. Allow several minutes and about 2 GiB for the cache. Later runs reuse current files. Development watches content, components, styles and data. Restart after adding or replacing image files to refresh the cache and dimensions.
 
+- `npm run lint` checks JavaScript, TypeScript, Astro and MDX.
+- `npm run format` formats scripts and templates. `npm run format:check` checks without writing. Both exclude authored content to preserve photo rows.
 - `npm run check` checks the Astro components and TypeScript.
 - `npm test` exercises image markup, captions, grid conversion, and error handling.
 - `npm run build` creates a self-contained static site, including the original photos.
 - `npm run preview` serves that build locally.
 
 For the existing VPS, the manual transfer after a build is `rsync -avuzh dist/ dan:/srv/schlosser.io/public_html/`. For another static host, publish the contents of `dist/` with directory indexes enabled. The generated HTML includes the old redirect pages. No Ruby, Node process, host-specific redirects or CMS are required at runtime.
+
+Niteshift installs the recommended VS Code extensions and selects Ayu Mirage Unbordered for this workspace. If the editor was already open, run **Developer: Reload Window**. Local VS Code users can install the workspace recommendations without changing their theme.
 
 ## Pages
 
@@ -56,20 +60,20 @@ Some imported articles have `format: html` to preserve complex markup literally.
 
 Store originals in `_img/res/raw/`. Set `imageRoot` in front matter to a directory inside that folder. For example, the France and Spain essay uses `imageRoot: travel`. A standalone Markdown image uses the same progressive figure as the Astro component. An empty alt uses the existing filename convention.
 
-In MDX, consecutive images inside `Photos` form a row. Leave a blank line between rows. A single image has no grid wrapper. Two images share the width equally and three use thirds. The optional caption accepts inline Markdown. Keep the surrounding sections for the site's original margins.
+In MDX, consecutive images inside `Photos` form a row. Indent children by two spaces for readability. Leave a blank line between rows. A single image has no grid wrapper. Two images share the width equally and three use thirds. The optional caption accepts inline Markdown. Keep the surrounding sections for the site's original margins.
 
 ```mdx
 <section>
 
 <Photos>
-![](./spain/seville-pattern-stars.jpg)
-![](./spain/seville-pattern-zip-zags.jpg)
+  ![](./spain/seville-pattern-stars.jpg)
+  ![](./spain/seville-pattern-zip-zags.jpg)
 
-![](./spain/seville-pattern-boomerangs.jpg)
-![](./spain/seville-pattern-diamonds.jpg)
-![](./spain/seville-pattern-hexagon.jpg)
+  ![](./spain/seville-pattern-boomerangs.jpg)
+  ![](./spain/seville-pattern-diamonds.jpg)
+  ![](./spain/seville-pattern-hexagon.jpg)
 
-<Caption>Each room in the palace had a different tiling treatment. These are just five of the hundreds of different variations.</Caption>
+  <Caption>Each room in the palace had a different tiling treatment. These are just five of the hundreds of different variations.</Caption>
 </Photos>
 
 </section>
