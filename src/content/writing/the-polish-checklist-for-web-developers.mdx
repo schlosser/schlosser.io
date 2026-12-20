@@ -1,0 +1,238 @@
+---
+hero_style: full_bleed
+title: The Polish Checklist for Web Developers
+date: 2016-03-28
+hero_image: writing/the-polish-checklist-for-web-developers-hero.png
+featured_image: writing/the-polish-checklist-for-web-developers.png
+description: It’s not hard to tell a good website from a great website. You can feel it. While most designers consider proper word choice, typography, and spacing, there are some details that are often forgotten. This is a list of tweaks to consider whenever you build a website. Put together, these tips can go a long way towards making a website feel polished.
+imageRoot: writing
+---
+
+It’s not hard to tell a good website from a great website. You can feel it. While most designers consider proper word choice, typography, and spacing, there are some details that are often forgotten. This is a list of tweaks to consider whenever you build a website. Put together, these tips can go a long way towards making a website feel polished.
+
+![Splashes of colorful paint](./polish/color.jpg)
+
+### I. Use Color to Extend Your Brand
+
+When used correctly, color can make your site more immersive and help you better communicate your brand.
+
+#### Text selection styling
+
+*Read more on [CSS Tricks](https://css-tricks.com/almanac/selectors/s/selection/).*
+
+One easy way to add a little extra punch to your website is setting a custom selection color, changing the stock default semi-opaque blue background when you highlight text to something more exciting. Here’s how:
+
+```css
+::selection {
+    background-color: #FFDD33;
+    color: #222222;
+}
+```
+
+```css
+::-moz-selection {
+    background-color: #FFDD33;
+    color: #222222;
+}
+```
+
+<Photos>
+  ![Spotify’s homepage with text highlighted in blue](./polish/spotify.png)
+  ![World After Capital with text highlighted in yellow](./polish/world-after-capital.png)
+
+  <Caption>**Left**: The default blue text selection on [www.spotify.com](https://www.spotify.com). **Right**: Yellow selection color on [worldaftercapital.org](http://worldaftercapital.org/).</Caption>
+</Photos>
+
+#### Chrome Theme Color
+
+*Read more on [Google Developers](https://developers.google.com/web/fundamentals/design-and-ui/browser-customization/theme-color).*
+
+Chrome for Android allows developers to change the color of the URL box and status bar to fit our website, by changing the *theme color*. It can be set to any hex value using one simple meta tag:
+
+```html
+<meta name="theme-color" content="#000000">
+```
+
+For colorful or dark-themed websites in particular, changing the theme color of a site can make it more immersive.
+
+![Chrome for Android showing white and black address bars](./polish/theme-color.png)
+
+##### **Left**: The default white URL box on [www.callofduty.com](https://www.callofduty.com/). **Right**: A subtle black URL box on [arstechnica.com](http://arstechnica.com).
+
+#### Overscroll Color
+
+On some web browsers, like Chrome and Safari for Mac, users can use inertial scrolling to scroll beyond the top of the page and below the bottom of the page, a behavior called *overscrolling*. This behavior is not a web standard, rather it is defined independently by each browser that implements it. Most browsers do now allow developers to customize this behavior at all but some do (Chrome and Safari for Mac, for example). To control the overscroll color of your page, simply set the background color of the body tag:
+
+```css
+body {
+    background-color: #3399FF;
+}
+```
+
+Especially for simple designs, with large blocks of solid color, the correct overflow color can help emphasize the hero content on your site.
+
+<Photos>
+  ![White background exposed when scrolling beyond the page](./polish/white-overscroll.gif)
+  ![Blue background that matches the page during overscroll](./polish/blue-overscroll.gif)
+
+  <Caption>**Left:** The default white overscroll color on [danrschlosser.github.io/substituteteacher.js/](http://danrschlosser.github.io/substituteteacher.js/). **Right:** Blue overscroll on [minimill.co](https://minimill.co).</Caption>
+</Photos>
+
+Another option would be to disable overscrolling entirely using [CSS](http://stackoverflow.com/questions/12046315/prevent-overscrolling-of-web-page) or [JavaScript](https://github.com/luster-io/prevent-overscroll). I wouldn’t recommend it because it can be confusing, but it isn’t a bad option.
+
+![Speech bubbles](./polish/interaction.jpg)
+
+### II. Rewarding Interaction
+
+On a web page, interaction is dialogue with your users. Here are some simple ways to make your site more conversational:
+
+#### Hover, focus, active, and tap states
+
+*Read more on [Google Developers](https://developers.google.com/web/fundamentals/design-and-ui/input/touch/active-states?hl=en).*
+
+There are many ways to interact with an element, and you may want to react to these interactions differently. Elements can be hovered over (using a mouse), focused (using the tab key on your keyboard or a screenreader), made active (when pressed), or tapped (on a touch device). You can use pseudo-class selectors to style these states:
+
+![Blue buttons darken from default to hover, focus and active](./polish/button-states.png)
+
+##### Default, hover, focus, and active states, from [Google Developers](https://developers.google.com/web/fundamentals/design-and-ui/input/touch/active-states?hl=en#pseudo-classes-for-touch-states).
+
+```css
+.btn {
+  background-color: #0087F7
+}
+.btn:hover {
+  background-color: #006DDE
+}
+.btn:focus {
+  background-color: #0053C4
+}
+.btn:active {
+  background-color: #0039AA
+}
+```
+
+On devices that allow this to be overridden, there is a highlight color that appears when you tap the element. Many choose to hide it entirely:
+
+```css
+.btn {
+    -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+}
+```
+
+![Side-by-side examples of a link with and without tap highlighting](./polish/tap-highlight.png)
+
+##### **Left:** Unaltered -webkit-tap-highlight-color on [https://minimill.co](https://minimill.co). **Right:** The same site with a transparent highlight color.
+
+#### Transitions
+
+*Read more on [Mozilla Developer Network](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Transitions/Using_CSS_transitions).*
+
+Once you have created different visual states for hover, focus, and active elements, it’s important to consider transitioning between these states. The most basic CSS transition syntax is as follows:
+
+```css
+transition: [delay] [easing] [property];
+```
+
+For example, to put a subtle transition on all properties, you would include:
+
+```css
+transition: 0.3s ease all;
+```
+
+![Three buttons changing instantly on hover](./polish/no-transition.gif)
+
+##### Three buttons with different hover states and no transitions.
+
+![Three buttons easing into their hover states](./polish/transition.gif)
+
+##### The same buttons with “transition: 0.3s ease all;”.
+
+#### FastClick
+
+*Read more on [FastClick](https://ftlabs.github.io/fastclick/).*
+
+Making your website fast and reactive on mobile devices is extremely important. One way to make every part of your site feel a little faster is to use [FastClick,](https://ftlabs.github.io/fastclick/) a JavaScript library that removes a 300ms delay between the physical touch of the screen and a click event being registered. Many touch browsers insert this delay in order to determine whether or not a touch is a tap, drag, or long press. For most of your site however, this won’t matter, and you can safely remove it.
+
+Implementing FastClick is quick and easy:
+
+```html
+<script src='/path/to/fastclick.js'></script>
+<script>
+    window.addEventListener('load', function() {
+        new FastClick(document.body);
+    }, false);
+</script>
+```
+
+**Edit:**<br />On some browsers, it is also possible to remove this delay by disabling zooming using meta tags, although this behavior is new and may not be reliable.
+
+```html
+<meta name="viewport" content="width=device-width, ...">
+<!-- OR -->
+<meta name="viewport" content="user-scalable=no, ...">
+```
+
+Both using FastClick and meta tags disable double-tap to zoom, which [may be an accessibility concern](https://medium.com/@achalv/a-short-history-of-the-350ms-tap-delay-ae18e61cebf5#.6sm7mja99). Another option is to use the [currently not well-supported](http://caniuse.com/#feat=css-touch-action) [touch-action](https://www.w3.org/TR/pointerevents/#the-touch-action-css-property) property:
+
+```css
+.btn {
+    touch-action: none;
+}
+```
+
+*Thanks to [Chen Ye](https://medium.com/u/72f4bf13690e) for this note!*
+
+![The same website shown on phones, tablets and computers](./polish/devices.jpg)
+
+### III. Keeping Consistent
+
+There’s nothing more embarrassing than having your site look different on different devices. Here are some tips to make sure your design is consistent across browsers and screen sizes:
+
+#### CSS Resets
+
+*Read more on [Meyerweb](http://meyerweb.com/eric/tools/css/reset/).*
+
+Most browsers include a set of default styles (font size, margins, input appearance, etc) that are applied to web pages that don’t override them. With a *CSS reset*, you can override these default styles, giving you the same base set of element styles to work from, no matter the browser.
+
+The most popular CSS reset is [Eric Meyer’s Reset CSS](http://meyerweb.com/eric/tools/css/reset/). It’s short and sweet, and will handle the vast majority of browser defaults.
+
+**Edit:**<br />Another great option is to use [Normalize.css](http://necolas.github.io/normalize.css/), which aims to “Preserve useful browser defaults” and make them the same in all browsers, rather than unsetting all styles like CSS resets do. Read more about the difference [here](http://nicolasgallagher.com/about-normalize-css/).
+
+*Thanks [Stefano Contiero](https://medium.com/u/19c90ddd8b8f) for the suggestion!*
+
+#### Form Styles
+
+*Read more on [Google Developers](https://developers.google.com/web/fundamentals/design-and-ui/input/touch/active-states?hl=en).*
+
+Eric Meyer’s Reset CSS doesn’t cover everything however. There’s a wide variety of default styles that web browsers add to form inputs and buttons, which can be challenging to compensate for.
+
+For example, it’s pretty rough when you think your form looks good and then iOS’s idiosyncratic default stylesheet messes that up:
+
+![A subscribe button rendered on a desktop and in mobile Safari](./polish/forms.jpg)
+
+##### **Left:** A simple form on a desktop browser. **Right:** The same webpage on Safari for iOS.
+
+There are a few ways to deal with these form issues. Some developers use yet another CSS reset, like [this one](https://gist.github.com/anthonyshort/552543), or [this one](https://codepen.io/terkel/pen/dvejH), or [this one](https://css-tricks.com/forums/topic/a-reset-for-forms/). Others feel that these resets are too broad, and aren’t a good idea, opting to test their website on different devices and do one-off bug fixes. Either way, the goal is the same: your forms should look the same on all devices.
+
+### Conclusion
+
+Hope you found something new to think about for your next site! For your reference, here’s the TL;DR:
+
+**Use Color to Extend Your Brand**
+
+- Text selection styling
+- Chrome theme color
+- Overscroll color
+
+**Rewarding Interaction**
+
+- Hover, focus, active, and tap
+- Transitions
+- FastClick
+
+**Keeping Consistent**
+
+- CSS resets
+- Reset form styles
+
+Did I miss anything? Have a good resource to share? Post a response here or let me know at [@danrschlosser](http://twitter.com/danrschlosser) on Twitter.

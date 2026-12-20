@@ -18,12 +18,12 @@ const posts = defineCollection({
     highlight_color: z.string().optional(),
     featured_image: z.string(),
     hero_image: z.string().optional(),
+    hero_caption: z.string().optional(),
     hero_style: z
       .enum(["normal", "large", "full_bleed", "none"])
       .default("normal"),
     redirect_from: z.array(z.string()).default([]),
     link: z.string().optional(),
-    medium_url: z.string().optional(),
     cta: z.string().optional(),
     location: z
       .object({ url: z.string().optional(), name: z.string() })
