@@ -9,13 +9,11 @@ on:
 permissions:
   contents: read
 
-# Never interrupt an in-progress production transfer.
-concurrency:
-  group: site-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   build:
+    concurrency:
+      group: site-build-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,24 +82,41 @@ jobs:
   deploy:
     needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # Keep the original group so a transfer already in progress can finish.
+    concurrency:
+      group: site-${{ github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     environment: production
     steps:
-      - name: Check that this commit is still on the tip of main
+      - name: Check main before downloading the site
+        id: before_download
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
-            echo "::error::Refusing to deploy an out-of-date commit."
-            exit 1
+        run: &check_main |
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha // empty')
+          test -n "$main_sha"
+          if [[ "$main_sha" == "$GITHUB_SHA" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipping deployment because main has moved to $main_sha."
           fi
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.before_download.outputs.current == 'true'
         with:
           name: site
           path: dist
 
+      - name: Recheck main before publishing
+        id: before_publish
+        if: steps.before_download.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: *check_main
+
       - name: Publish to the VPS
+        if: steps.before_publish.outputs.current == 'true'
         env:
           VPS_HOST: ${{ vars.VPS_HOST }}
           VPS_USER: ${{ vars.VPS_USER }}
