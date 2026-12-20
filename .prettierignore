@@ -1,0 +1,4 @@
+src/content/
+# Preserve the original inline scripts byte for byte.
+src/components/Layout.astro
+src/components/Balance.astro

@@ -21,3 +21,9 @@ _data/responsiveMetadata.json
 
 # macOS
 .DS_Store
+
+.astro/
+dist/
+public/img
+public/css/
+src/generated/

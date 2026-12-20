@@ -1,0 +1,46 @@
+---
+import { posts, category, url } from "../lib/site";
+import { render } from "astro:content";
+import { anchor } from "../lib/anchor.mjs";
+interface Photo {
+  src: string;
+  id?: string;
+}
+const targets = new Map<string, string>();
+const photos = new Map<string, string>();
+for (const post of (await posts()).filter((p) => category(p) === "travel")) {
+  const { remarkPluginFrontmatter } = await render(post);
+  const images: Photo[] = remarkPluginFrontmatter.photos;
+  if (!Array.isArray(images))
+    throw Error("Missing photo metadata for " + post.id);
+  const hero = post.data.hero_image ?? post.data.featured_image;
+  for (const { src, id } of [{ src: hero, id: anchor(hero) }, ...images]) {
+    const hash = id ?? anchor(src);
+    if (!hash) continue;
+    const target = url(post) + "#" + hash;
+    if (targets.has(target) && targets.get(target) !== src)
+      throw Error(
+        "Conflicting photos at " + target + ". Set an explicit Figure id.",
+      );
+    targets.set(target, src);
+    if (!photos.has(src)) photos.set(src, target);
+  }
+}
+---
+
+<section>
+  <div class="image-set">
+    {Array.from({ length: 4 }, () => <div class="small">
+      {Array.from({ length: 4 }, () => (
+        <figure class="figure-placeholder"></figure>
+      ))}
+    </div>)}
+  </div>
+</section>
+<script
+  type="application/json"
+  id="photos"
+  is:inline
+  set:html={JSON.stringify([...photos]).replaceAll("<", "\\u003c")}
+/>
+<script is:inline src="/js/random-image.js"></script>

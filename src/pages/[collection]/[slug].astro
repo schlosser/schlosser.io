@@ -1,0 +1,23 @@
+---
+import Article from "../../components/Article.astro";
+import Balance from "../../components/Balance.astro";
+import Layout from "../../components/Layout.astro";
+import { posts, type Post } from "../../lib/site";
+
+export async function getStaticPaths() {
+  return (await posts()).map((post) => {
+    const [collection, slug] = post.id.split("/");
+    return { params: { collection, slug }, props: { post } };
+  });
+}
+
+interface Props {
+  post: Post;
+}
+const { post } = Astro.props;
+---
+
+<Layout section={Astro.params.collection} post={post}>
+  <Article post={post} />
+  <Balance />
+</Layout>

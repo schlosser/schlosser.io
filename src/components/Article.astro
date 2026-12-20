@@ -1,0 +1,137 @@
+---
+import { render } from "astro:content";
+import { decodeHTML } from "entities";
+import { type Post, category, date } from "../lib/site";
+import Figure from "./Figure.astro";
+import Photos from "./Photos.astro";
+import Caption from "./Caption.astro";
+import Collection from "./Collection.astro";
+import Table from "./Table.astro";
+import Shuffle from "./Shuffle.astro";
+interface Props {
+  post: Post;
+}
+const { post } = Astro.props;
+const { Content } = await render(post);
+const page = post.data;
+const section = category(post);
+const full = page.hero_style === "full_bleed",
+  large = page.hero_style === "large";
+const hero = {
+  src: page.hero_image ?? page.featured_image,
+  alt: decodeHTML(page.title),
+  link: page.link,
+  class: "",
+};
+const cities = page.cities
+  ?.map((city, i, list) =>
+    i === 0 ? city : (i === list.length - 1 ? ", and " : ", ") + city,
+  )
+  .join("");
+const blog = ["writing", "lists"].includes(section);
+const location = page.location;
+// These two original lists contain nested text sections with their own padding.
+const nested =
+  page.table === "museums" || page.table === "workflows"
+    ? page.table
+    : undefined;
+const components = { Photos, Figure, Caption };
+---
+
+{full && <div class="full-bleed-hero">
+  <div class="full-bleed-scrim"></div>
+  <Figure {...hero} />
+  <h1>
+    <span>{hero.alt}</span>
+  </h1>
+</div>}
+<div class="content">
+  <article
+    class={full ? "with-full-width-image" : large ? "with-large-image" : ""}
+  >
+    {(large || page.hero_style === "normal") && <section
+      class={large ? undefined : "text hero-image"}
+    >
+      <Figure {...hero} />
+    </section>}
+    {section === "travel" ? (
+      <>
+        <section class="text">
+          <h3 class="timestamp">
+            Visiting {cities}{" "}
+            {page.time_period ??
+              "from " +
+                date(page.start_date!, false) +
+                " to " +
+                date(page.end_date!)}.
+          </h3>
+        </section>
+        <Content components={components} />
+      </>
+    ) : (
+      <>
+        <section class="text">
+          {blog && <h5 class="timestamp">Published on {date(page.date)}.</h5>}
+          {section === "projects" && <h3 class="timestamp">
+            Published on {date(page.date)}.
+          </h3>}
+          {section === "teams" && <h5 class="timestamp">
+            {page.role}, {page.start}{page.end ? " - " + page.end : ""}.
+          </h5>}
+          {section === "talks" && <h3 class="timestamp">
+            Presented on
+            {date(page.date)}{location && (
+              <>{" at "}{location.url ? (
+                  <a href={location.url}>{location.name}</a>
+                ) : (
+                  location.name
+                )}</>
+            )}.
+          </h3>}
+          {page.format === "html" ? (
+            <Fragment set:html={post.body} />
+          ) : nested ? (
+            <section class="text">
+              <Content />
+            </section>
+          ) : (
+            <Content components={components} />
+          )}
+          {page.medium_url && <a
+            href={page.medium_url}
+            class="button cta"
+            target="_blank"
+            >Continue on Medium</a
+          >}
+          {page.link && <a href={page.link} class="button cta" target="_blank"
+            >{section === "teams"
+              ? page.link.replace(/^https?:\/\//, "")
+              : page.cta}</a
+          >}
+          {page.table === "shuffle" && <div
+            class="button cta"
+            id="shuffle-button"
+          >
+            Shuffle!
+          </div>}
+          {nested && <Table name={nested} />}
+        </section>
+        {page.table &&
+          !nested &&
+          (page.table === "shuffle" ? (
+            <Shuffle />
+          ) : (
+            <Table name={page.table} />
+          ))}
+      </>
+    )}
+  </article>
+</div>
+<div class="content">
+  <section>
+    <hr />
+  </section>
+</div>
+<div class="content">
+  <Collection section={section} mode="related" exclude={post.id} />
+</div>

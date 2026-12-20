@@ -1,0 +1,18 @@
+---
+import Collection from "../../components/Collection.astro";
+import Layout from "../../components/Layout.astro";
+import { category, posts } from "../../lib/site";
+
+export async function getStaticPaths() {
+  const collections = new Set((await posts()).map(category));
+  return Array.from(collections, (collection) => ({ params: { collection } }));
+}
+
+const { collection } = Astro.params;
+---
+
+<Layout section={collection}>
+  <div class="content">
+    <Collection section={collection} mode="all" />
+  </div>
+</Layout>

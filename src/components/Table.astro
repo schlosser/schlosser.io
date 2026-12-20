@@ -1,0 +1,90 @@
+---
+interface Row {
+  title: string;
+  id: string;
+  img: string;
+  description: string;
+  trip?: string;
+  link?: string;
+  year?: number;
+  location?: string;
+  tags?: string[];
+  website?: string;
+  itunes?: string;
+}
+import { data } from "../lib/site";
+import Figure from "./Figure.astro";
+interface Props {
+  name: "museums" | "podcasts" | "websites" | "workflows";
+}
+const { name } = Astro.props;
+const museum = name === "museums",
+  podcast = name === "podcasts",
+  website = name === "websites";
+const style = museum
+  ? "museum-image force-small"
+  : podcast
+    ? "podcast-image force-small"
+    : website
+      ? "with-viewer force-medium"
+      : "force-small";
+---
+
+<section class="text">
+  {data(name).map((item: Row) => {
+    const trip = item.trip ? "/travel/" + item.trip + "#" + item.id : undefined;
+    const domain = item.link?.replace(/^https?:\/\/(www\.)?/, "");
+    return <div
+      class={
+        podcast
+          ? "podcast"
+          : website || museum
+            ? "visual-list large"
+            : "visual-list"
+      }
+    >
+      <div class={website ? "image screenshot" : "image"}>
+        <Figure src={item.img} link={trip} class={style} />
+      </div>
+      <div class="copy">
+        <h3 id={item.id} set:html={item.title} />
+        {website && <h4>
+          {item.year} |{" "}
+          <a href={item.link} target="_blank">
+            {domain}
+          </a>
+        </h4>}
+        {museum && <h4>
+          {item.location} |{" "}
+          <a
+            target="_blank"
+            href={
+              "https://google.com/maps?q=" + item.title + ", " + item.location
+            }
+          >
+            Map
+          </a>
+        </h4>}
+        {podcast && <h5>
+          {item.tags?.map((tag: string, i: number) => (
+            <>
+              <span class="capitalize">{tag}</span
+              >{i === item.tags!.length - 1 ? "." : ", "}
+            </>
+          ))}
+        </h5>}
+        <p set:html={item.description} />
+        {!website && <div class="button-group">
+          {trip && <a target="_blank" href={trip} class="button">Photos</a>}
+          {item.website && <a target="_blank" href={item.website} class="button"
+            >Website</a
+          >}
+          {!museum && <a href={item.link} class="button"
+            >{podcast ? domain : "Download"}</a
+          >}
+          {podcast && <a href={item.itunes ?? ""} class="button">iTunes</a>}
+        </div>}
+      </div>
+    </div>;
+  })}
+</section>
