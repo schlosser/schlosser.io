@@ -44,7 +44,7 @@ To get this outcome, we wanted to break the false choice between mega-PR and dra
 
 Rather than building as a mega-PR or one massive stack, we ran the migration as a **graph**. We combined long-lived planner agents, groups of cloud worker agents, thoughtful testing, human review, and rapid bug bash iteration in a process we coordinated to get the best of both worlds. Here’s how we broke it down:
 
-### Our Graph Design
+## Our Graph Design
 
 ![Agents and humans coordinate planning, tests, codemods, component migrations, and bug triage through a series of reviews and merges.](./migration-agent-graph.png)
 
@@ -58,7 +58,7 @@ Stacking our migration into a hundred small pieces wasn’t tenable because stac
 
 We routed tasks to the appropriate coding model based on the kind of judgment they needed. Mechanical, well-specified batches (test writing, simple bug-fixes) went to Sonnet. Planning, dispatching, and the core migration, where one agent had to hold the whole system in context, went to Fable. Visual polish and complex component migrations went to Opus with a long context window. For review, we used multiple adversarial code review agents from different providers, so the reviewers didn’t share the authors‘ blind spots.
 
-### 1. Planning & Prototyping
+## 1. Planning & Prototyping
 
 The first phase was prototyping, and most of it was meant to be thrown away. Agents produced exploratory mega-PRs that migrated large parts of the app at once, so we could see how it felt and where it broke. Alongside them, a handful of careful single-component PRs showed what “done right” looked like for one component.
 
@@ -70,7 +70,7 @@ From those, the plan made a decision for every component:
 
 We also leaned on standard best practices for planning large migrations. In our design system, component props live in a `.types.ts` file shared with native, and those interfaces stayed frozen (with one planned exception, covered under Codemods), so that we didn’t run into conflicts between PRs while updating consumers. We also worked to avoid bundling any forward fixes that could clutter or complicate reviews.
 
-### 2. Tests
+## 2. Tests
 
 Before we migrated the component implementation, we first filled in the gaps in our component tests. We worked to ensure that both component behavior and appearance was tested, so that our reviewers could more easily spot regressions in our migration PRs.
 
@@ -80,13 +80,13 @@ Second, we ensured that every component had a suite of component tests for the b
 
 Because these test PRs were independent of each other, we didn’t need to stack them all up, and could merge them as they were ready, without any coordination overhead.
 
-### 3. Codemods
+## 3. Codemods
 
 Most of the migration left component interfaces untouched and required the flexibility of an LLM to decide how to best adapt Material to Base UI. Icons, we realized, were the only exception. `AmIcon`, the component every icon in the app renders through, wasn’t easily compatible with Base UI without API change, which meant editing the hundreds of call sites across our app. That kind of change is formulaic, so a codemod fit it better than hand-written or agent-written edits, and we ran it before swapping any implementations to Base UI. Getting the one interface change out of the way first lets every later change keep true to our “don’t change the component API” rule.
 
 The change touched about over 600 files, with eight batches of roughly 100 files ran in parallel. Once each PR passed CI, we cherry-picked all eight onto a throwaway branch and tested the combined result for visual regressions. The batches were then reviewed separately, stacked, and merged together as a single squashed commit.
 
-### 4. Component Migrations
+## 4. Component Migrations
 
 What was left after merging tests and codemods was the actual migration of our design system components from MUI to Base UI. Our goal was to merge a single stack of PRs in one go.
 
@@ -107,7 +107,7 @@ In parallel with the visual bashing by humans, we put the stack through its pace
 
 Then, just three days after opening this stack, we merged the rebuilt components into `main`.
 
-### 5. Fast Follows
+## 5. Fast Follows
 
 Removing MUI was our first milestone, but after merging, we set to work shipping enhancements that had been too awkward or complex to add before we migrated to Base UI. In the weeks since launch, we’ve shipped dozens of improvements to our design system:
 
@@ -120,7 +120,7 @@ Removing MUI was our first milestone, but after merging, we set to work shipping
 
 The cleanup mattered just as much for engineers. We removed style overrides written against `.Mui*` class names, aligned on a consistent `dataTestId` contract on web and native, deleted unused components, and added lint rules to prevent backsliding.
 
-### Silence is Golden
+## Silence is Golden
 
 Two weeks after the first commit, our new design system launched into production to very little external fanfare. Across the project, we merged 60 PRs across over 120 agent sessions, modified 794 files and changed 54,000 lines of code, a total of 4.5B total tokens. When it comes to migrations like these, no news is good news – we had replaced MUI without any major regressions.
 
