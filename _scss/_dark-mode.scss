@@ -33,6 +33,10 @@
   }
 
   article {
+    .astro-code span {
+      color: var(--shiki-dark);
+    }
+
     pre {
       background-color: $true-black;
       color: $white;

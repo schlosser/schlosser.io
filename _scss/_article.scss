@@ -99,6 +99,10 @@ article {
     }
   }
 
+  .astro-code span {
+    color: var(--shiki-light);
+  }
+
   code {
     background-color: var(--page-highlight, #{$lighter-gray});
     font-family: $monospace;

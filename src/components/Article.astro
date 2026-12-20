@@ -54,6 +54,7 @@ const components = { Photos, Figure, Caption };
       class={large ? undefined : "text hero-image"}
     >
       <Figure {...hero} />
+      {page.hero_caption && <Caption>{page.hero_caption}</Caption>}
     </section>}
     {section === "travel" ? (
       <>
@@ -108,12 +109,6 @@ const components = { Photos, Figure, Caption };
           ) : (
             <Content components={components} />
           )}
-          {page.medium_url && <a
-            href={page.medium_url}
-            class="button cta"
-            target="_blank"
-            >Continue on Medium</a
-          >}
           {page.link && <a href={page.link} class="button cta" target="_blank"
             >{section === "teams"
               ? page.link.replace(/^https?:\/\//, "")
