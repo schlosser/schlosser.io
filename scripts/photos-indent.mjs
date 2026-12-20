@@ -39,8 +39,15 @@ export default {
       JSXElement(node) {
         if (node.openingElement.name.name !== "Photos") return;
         const { line, column } = node.loc.start;
-        if (/^ *$/.test(source.lines[line - 1].slice(0, column)))
-          indentChildren(node, column);
+        if (!/^ *$/.test(source.lines[line - 1].slice(0, column))) return;
+        const parent = node.parent;
+        const base =
+          parent.type === "JSXElement" &&
+          parent.openingElement.name.name === "section"
+            ? parent.loc.start.column + 2
+            : column;
+        align(node, base);
+        indentChildren(node, base);
       },
     };
   },

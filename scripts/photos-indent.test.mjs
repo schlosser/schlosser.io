@@ -41,3 +41,15 @@ A **bold** caption.
   const [again] = await lint.lintText(expected, options);
   assert.equal(again.output, undefined);
 });
+
+test("indent Photos and Markdown images relative to an explicit section", async () => {
+  const lint = new ESLint({ fix: true });
+  const [result] = await lint.lintText(
+    "Prose.\n\n<section>\n<Photos>\n  ![](one.jpg)\n</Photos>\n</section>\n",
+    { filePath: "src/content/travel/example.mdx" },
+  );
+  assert.equal(
+    result.output,
+    "Prose.\n\n<section>\n  <Photos>\n    ![](one.jpg)\n  </Photos>\n</section>\n",
+  );
+});

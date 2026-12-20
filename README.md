@@ -81,22 +81,24 @@ Some imported articles have `format: html` to preserve complex markup literally.
 
 Store originals in `_img/res/raw/`. Set `imageRoot` in front matter to a directory inside that folder. For example, the France and Spain essay uses `imageRoot: travel`. A standalone Markdown image uses the same progressive figure as the Astro component. An empty alt uses the existing filename convention.
 
-In MDX, consecutive images inside `Photos` form a row. Indent children by two spaces for readability. Leave a blank line between rows. A single image has no grid wrapper. Two images share the width equally and three use thirds. The optional caption accepts inline Markdown. Keep the surrounding sections for the site's original margins.
+In travel MDX, write ordinary Markdown at the left margin. The renderer groups it into a text section. A level-two heading starts a new text section. Use a plain `<section>` for full-width content. Normal text width resumes after `</section>`. Keep an explicit `<section class="text" id="…">` when a published link targets the section itself.
+
+In MDX, consecutive images inside `Photos` form a row. Indent children by two spaces for readability. Leave a blank line between rows. A single image has no grid wrapper. Two images share the width equally and three use thirds. The optional caption accepts inline Markdown.
 
 ```mdx
+In Seville, we spent the afternoon exploring the palace.
+
 <section>
+  <Photos>
+    ![](./spain/seville-pattern-stars.jpg)
+    ![](./spain/seville-pattern-zip-zags.jpg)
 
-<Photos>
-  ![](./spain/seville-pattern-stars.jpg)
-  ![](./spain/seville-pattern-zip-zags.jpg)
+    ![](./spain/seville-pattern-boomerangs.jpg)
+    ![](./spain/seville-pattern-diamonds.jpg)
+    ![](./spain/seville-pattern-hexagon.jpg)
 
-  ![](./spain/seville-pattern-boomerangs.jpg)
-  ![](./spain/seville-pattern-diamonds.jpg)
-  ![](./spain/seville-pattern-hexagon.jpg)
-
-  <Caption>Each room in the palace had a different tiling treatment. These are just five of the hundreds of different variations.</Caption>
-</Photos>
-
+    <Caption>Each room in the palace had a different tiling treatment. These are just five of the hundreds of different variations.</Caption>
+  </Photos>
 </section>
 ```
 

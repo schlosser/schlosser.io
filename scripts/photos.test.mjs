@@ -5,7 +5,7 @@ import { unified } from "unified";
 import parse from "remark-parse";
 import mdx from "remark-mdx";
 import { travel } from "./migration/travel.mjs";
-import { transform } from "../src/lib/photos.mjs";
+import { transform, travelSections } from "../src/lib/photos.mjs";
 import { figure } from "../src/lib/figure.mjs";
 
 function compile(input) {
@@ -117,4 +117,41 @@ test("explicit IDs and default Markdown images can share a row", () => {
     [2, 2],
   );
   assert.equal(photos[1].id, "published");
+});
+
+test("travel prose resumes after a full-width section with indented Markdown", () => {
+  const tree = unified().use(parse).use(mdx).parse(`Intro **text**.
+
+More prose.
+
+## Santiago
+
+<section>
+  <Photos>
+    ![](./one.jpg)
+    ![](./two.jpg)
+
+    <Caption>City **views**.</Caption>
+  </Photos>
+</section>
+
+Back to prose.`);
+  travelSections(tree);
+  assert.deepEqual(
+    transform(tree, "travel/test").map((photo) => photo.src),
+    ["travel/test/one.jpg", "travel/test/two.jpg"],
+  );
+  assert.deepEqual(
+    tree.children.map((n) => [
+      n.name,
+      n.attributes[0]?.value,
+      n.children.length,
+    ]),
+    [
+      ["section", "text", 2],
+      ["section", "text", 1],
+      ["section", undefined, 1],
+      ["section", "text", 1],
+    ],
+  );
 });

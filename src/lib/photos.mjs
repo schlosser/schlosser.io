@@ -117,9 +117,40 @@ export function transform(tree, root, mdx = true) {
   return photos;
 }
 
+// Group consecutive travel prose without touching explicit layout blocks.
+export function travelSections(tree) {
+  const blocks = [];
+  let text;
+  for (const node of tree.children) {
+    if (
+      ["mdxjsEsm", "yaml", "toml"].includes(node.type) ||
+      ["section", "div", "Photos", "Figure"].includes(node.name) ||
+      (node.type === "paragraph" &&
+        node.children.length === 1 &&
+        isImage(node.children[0]))
+    ) {
+      blocks.push(node);
+      text = undefined;
+      continue;
+    }
+    if (
+      !text ||
+      node.name === "h2" ||
+      (node.type === "heading" && node.depth === 2)
+    ) {
+      text = element("section", { class: "text" });
+      blocks.push(text);
+    }
+    text.children.push(node);
+  }
+  tree.children = blocks;
+}
+
 export default function remarkPhotos() {
   return (tree, file) => {
     const meta = file.data.astro.frontmatter;
+    if (/\/content\/travel\/[^/]+\.mdx$/.test(file.path.replaceAll("\\", "/")))
+      travelSections(tree);
     if (meta.format !== "html")
       meta.photos = transform(
         tree,

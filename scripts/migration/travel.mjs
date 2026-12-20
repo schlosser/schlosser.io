@@ -85,13 +85,24 @@ export function travel(body, meta, anchors) {
     }
     if (el.is("section,div")) {
       assert(el.is("section,.section"));
+      const content = blocks(el);
+      if (el.is("section.text") && !id && node.parent.type === "root")
+        return content;
+      if (el.is("section:not(.text)"))
+        return (
+          "<section" +
+          id +
+          ">\n" +
+          content.replace(/^./gm, "  $&") +
+          "\n</section>"
+        );
       return (
         "<" +
         node.name +
         (node.attribs.class ? ' class="' + node.attribs.class + '"' : "") +
         id +
         ">\n\n" +
-        blocks(el) +
+        content +
         "\n\n</" +
         node.name +
         ">"
