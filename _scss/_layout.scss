@@ -21,9 +21,13 @@ $v-xl-padding: #{$v-lg-rem * 2}rem;
 }
 
 section {
-  contain-intrinsic-size: 1000px; // Total estimate
-  content-visibility: auto;
   padding: $v-md-padding 0;
+
+  // Keep article heights stable and let zoomed photos extend beyond their section.
+  &:not(article section) {
+    contain-intrinsic-size: 1000px;
+    content-visibility: auto;
+  }
 
   &.home-header {
     padding-top: $v-xl-padding;
