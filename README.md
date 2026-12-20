@@ -22,7 +22,7 @@ The first run generates four sizes for each original. Allow several minutes and 
 
 For the existing VPS, the manual transfer after a build is `rsync -avuzh dist/ dan:/srv/schlosser.io/public_html/`. For another static host, publish the contents of `dist/` with directory indexes enabled. The generated HTML includes the old redirect pages. No Ruby, Node process, host-specific redirects or CMS are required at runtime.
 
-Niteshift installs the recommended VS Code extensions and selects Ayu Mirage Unbordered for this workspace. If the editor was already open, run **Developer: Reload Window**. Local VS Code users can install the workspace recommendations without changing their theme.
+Niteshift installs the recommended VS Code extensions and selects Niteshift Nite with chat-style YAML colors (Ayu Mirage Unbordered is also installed) for this workspace. If the editor was already open, run **Developer: Reload Window**. Local VS Code users can install the workspace recommendations without changing their theme.
 
 ## Pages
 

@@ -176,28 +176,12 @@ const css =
     />
     <link rel="stylesheet" type="text/css" href={css} />
     <script is:inline>
-      /* eslint-disable @typescript-eslint/no-unused-expressions, prefer-rest-params -- Legacy Analytics snippet */
-      (function (i, s, o, g, r, a, m) {
-        i["GoogleAnalyticsObject"] = r;
-        ((i[r] =
-          i[r] ||
-          function () {
-            (i[r].q = i[r].q || []).push(arguments);
-          }),
-          (i[r].l = 1 * new Date()));
-        ((a = s.createElement(o)), (m = s.getElementsByTagName(o)[0]));
-        a.async = 1;
-        a.src = g;
-        m.parentNode.insertBefore(a, m);
-      })(
-        window,
-        document,
-        "script",
-        "//www.google-analytics.com/analytics.js",
-        "ga",
-      );
-      ga("create", "UA-40705748-1", "auto");
-      ga("send", "pageview");
+        (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
+        (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
+        m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
+        })(window,document,'script','//www.google-analytics.com/analytics.js','ga');
+        ga('create', 'UA-40705748-1', 'auto');
+        ga('send', 'pageview');
     </script>
   </head>
   <body class={"with-hero-style-" + hero}>
@@ -209,80 +193,75 @@ const css =
         </div>
       </header>
     ) : (
-      section && <header>
-        <div class="content">
-          <p class="path">
-            <span class="component">
-              <a href="/">Dan Schlosser</a>
-            </span>
-            {post && (
-              <>
-                <span class="slash">/</span>{" "}
-                <span class="component capitalize">
-                  <a href={"/" + section + "/"}>{section}</a>
-                </span>
-              </>
+      section && (
+        <header>
+          <div class="content">
+            <p class="path">
+              <span class="component">
+                <a href="/">Dan Schlosser</a>
+              </span>
+              {post && (
+                <>
+                  <span class="slash">/</span>{" "}
+                  <span class="component capitalize">
+                    <a href={"/" + section + "/"}>{section}</a>
+                  </span>
+                </>
+              )}
+              <span class="slash">/</span> <br class="mobile-only" />
+            </p>
+            {hero !== "full_bleed" && (
+              <h1>{title(page?.title ?? capitalize(section))}</h1>
             )}
-            <span class="slash">/</span> <br class="mobile-only" />
-          </p>
-          {hero !== "full_bleed" && <h1>
-            {title(page?.title ?? capitalize(section))}
-          </h1>}
-        </div>
-      </header>
+          </div>
+        </header>
+      )
     )}
     <slot />
-    <script
-      is:inline
-      type="text/javascript"
-      src="/js/progressive-image.js"
-    ></script>
-    <script is:inline type="text/javascript">
-      const figures = document.getElementsByClassName("progressive-image");
-      for (let i = 0; i < figures.length; i++) {
+<script is:inline type="text/javascript" src="/js/progressive-image.js"></script>
+<script is:inline type="text/javascript">
+    var figures = document.getElementsByClassName('progressive-image');
+    for (var i = 0; i < figures.length; i++) {
         new ProgressiveImage(figures[i]);
+    }
+</script>
+<script is:inline type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    "HTML-CSS": {
+      linebreaks: {
+        automatic: true
       }
-    </script>
-    <script is:inline type="text/x-mathjax-config">
-      MathJax.Hub.Config({
-        "HTML-CSS": {
-          linebreaks: {
-            automatic: true,
-          },
-        },
-        SVG: {
-          linebreaks: {
-            automatic: true,
-          },
-        },
-        extensions: [
-          "tex2jax.js",
-          "MathMenu.js",
-          "MathZoom.js",
-          "AssistiveMML.js",
-          "a11y/accessibility-menu.js",
-        ],
-        tex2jax: {
-          inlineMath: [["$", "$"]],
-          displayMath: [["$$", "$$"]],
-        },
-        jax: ["input/TeX", "output/CommonHTML"],
-        TeX: {
-          extensions: [
-            "AMSmath.js",
-            "AMSsymbols.js",
-            "noErrors.js",
-            "noUndefined.js",
-          ],
-        },
-      });
-    </script>
-    <script
-      is:inline
-      type="text/javascript"
-      async
-      src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/MathJax.js?config=TeX-MML-AM_CHTML"
-    ></script>
+    },
+    SVG: {
+      linebreaks: {
+        automatic: true
+      }
+    },
+    extensions: [
+      "tex2jax.js",
+      "MathMenu.js",
+      "MathZoom.js",
+      "AssistiveMML.js",
+      "a11y/accessibility-menu.js"
+    ],
+    tex2jax: {
+      inlineMath: [['$', '$']],
+      displayMath: [['$$', '$$']]
+    },
+    jax: ["input/TeX", "output/CommonHTML"],
+    TeX: {
+      extensions: [
+        "AMSmath.js",
+        "AMSsymbols.js",
+        "noErrors.js",
+        "noUndefined.js",
+      ]
+    }
+  });
+</script>
+<script is:inline type="text/javascript" async
+  src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/MathJax.js?config=TeX-MML-AM_CHTML">
+</script>
     {!redirect && (
       <>
         <div class="content">
@@ -295,7 +274,9 @@ const css =
             <div class="footer-wrapper">
               <div class="about-wrapper">
                 <h2>
-                  <a href="/"> Dan<br />Schlosser </a>
+                  <a href="/">
+                    Dan<br />Schlosser
+                  </a>
                 </h2>
               </div>
               <div class="links-wrapper">

@@ -27,15 +27,43 @@ if (existsSync(file)) {
   const errors = [];
   const current = parse(settings, errors);
   if (errors.length) throw new Error("Invalid editor workspace");
-  // Ayu's unbordered variant has the ID "Ayu Mirage".
+  // Match the Niteshift chat code block, including MDX front matter.
+  const defaults = {
+    "workbench.colorTheme": "niteshift-nite",
+    "workbench.preferredLightColorTheme": "niteshift-nite",
+    "workbench.preferredDarkColorTheme": "niteshift-nite",
+    "workbench.colorCustomizations": {
+      "[niteshift-nite]": { "editor.background": "#131211" },
+    },
+    "editor.tokenColorCustomizations": {
+      "[niteshift-nite]": {
+        textMateRules: [
+          {
+            scope: [
+              "string.yaml",
+              "string.unquoted.plain.out.yaml",
+              "string.quoted.double.yaml",
+              "string.quoted.single.yaml",
+              "string.unquoted.plain.in.yaml",
+            ],
+            settings: { foreground: "#e4a5a5" },
+          },
+          {
+            scope: [
+              "entity.name.tag.yaml",
+              "entity.name.tag.yaml.string",
+              "punctuation.separator.key-value.mapping.yaml",
+            ],
+            settings: { foreground: "#8e8f9e" },
+          },
+        ],
+      },
+    },
+  };
   let updated = settings;
-  for (const key of [
-    "workbench.colorTheme",
-    "workbench.preferredLightColorTheme",
-    "workbench.preferredDarkColorTheme",
-  ]) {
+  for (const [key, value] of Object.entries(defaults)) {
     if (current.settings?.[key]) continue;
-    const edits = modify(updated, ["settings", key], "Ayu Mirage", {
+    const edits = modify(updated, ["settings", key], value, {
       formattingOptions: { insertSpaces: true, tabSize: 2 },
     });
     updated = applyEdits(updated, edits);

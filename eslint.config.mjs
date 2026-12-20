@@ -35,5 +35,13 @@ export default defineConfig(
     files: ["**/*.astro"],
     languageOptions: { parserOptions: { parser: ts.parser } },
   },
+  {
+    files: ["src/components/Layout.astro/**"],
+    rules: {
+      "no-var": "off",
+      "prefer-rest-params": "off",
+      "@typescript-eslint/no-unused-expressions": "off",
+    },
+  },
   { ...mdx.flat, files: ["**/*.mdx"] },
 );
