@@ -122,4 +122,5 @@ jobs:
           printf '%s\n' "$VPS_KNOWN_HOSTS" > "$keys/known_hosts"
           unset VPS_SSH_KEY VPS_KNOWN_HOSTS
           export RSYNC_RSH="ssh -p $VPS_PORT -i $keys/key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$keys/known_hosts"
-          rsync --recursive --checksum --delay-updates --stats -- dist/ "$VPS_USER@$VPS_HOST:/srv/schlosser.io/public_html/"
+          # The deploy key runs rrsync with the site's public_html as its root.
+          rsync --recursive --checksum --delay-updates --stats -- dist/ "$VPS_USER@$VPS_HOST:./"
