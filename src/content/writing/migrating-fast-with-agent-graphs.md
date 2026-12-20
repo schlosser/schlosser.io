@@ -7,6 +7,8 @@ original_publication:
   url: https://ambrook.com/engineering/ai/migrating-fast-with-agent-graphs-design-system-material-ui-base-ui
 description: How we used agent graphs to migrate Ambrook’s design system from Material UI to Base UI in just over two weeks.
 hero_style: normal
+cta: Ambrook Engineering
+link: https://ambrook.com/engineering
 featured_image: writing/migrating-fast-with-agent-graphs.png
 imageRoot: writing
 ---
