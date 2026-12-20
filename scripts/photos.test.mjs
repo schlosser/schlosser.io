@@ -1,3 +1,4 @@
+import { anchor } from "../src/lib/anchor.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { load } from "cheerio";
@@ -81,19 +82,17 @@ test("legacy grid size exceptions and ID survive conversion", () => {
     image +
     "</div></div><h5>Shared.</h5>";
   const meta = {};
-  const output = travel(input, meta, { [src]: "first" });
+  const output = travel(input, meta);
   assert.equal(meta.imageRoot, "travel/test");
   assert.equal(
     output,
-    '<Photos id="grid" sizes="small">\n  ![](./one.jpg)\n  ![](./one.jpg)\n\n  <Caption>Shared.</Caption>\n</Photos>',
+    '<Photos id="grid" sizes="small">\n  <Figure src="./one.jpg" id="first" />\n  <Figure src="./one.jpg" id="first" />\n\n  <Caption>Shared.</Caption>\n</Photos>',
   );
   assert.equal(
     compile(output).node.children[0].children[0].attributes[0].value,
     "small",
   );
-  assert.throws(() =>
-    travel(input + "<aside>Unknown</aside>", {}, { [src]: "first" }),
-  );
+  assert.throws(() => travel(input + "<aside>Unknown</aside>", {}));
 });
 test("invalid syntax and missing assets fail loudly", () => {
   assert.throws(() => compile("<Photos>\nNot an image\n</Photos>"));
@@ -154,4 +153,14 @@ Back to prose.`);
       ["section", "text", 1],
     ],
   );
+});
+
+test("travel permalinks use the subpath below the trip directory", () => {
+  assert.equal(anchor("travel/chile/santiago/steps.jpg"), "santiago-steps");
+  assert.equal(anchor("travel/australia-19/usa.jpg"), "usa");
+  assert.equal(anchor("travel/new/a/b/photo.v2.jpg"), "a-b-photo.v2");
+  assert.equal(anchor("projects/new/photo.jpg"), undefined);
+  const src = "travel/us-escaping-ny-20/pa/pa-waterfall.jpg";
+  const $ = load(figure({ src, id: "" }));
+  assert.equal($("figure[id], .self-link").length, 0);
 });

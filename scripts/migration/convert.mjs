@@ -7,10 +7,6 @@ import { travel } from "./travel.mjs";
 const read = (path) => readFileSync(path, "utf8");
 const docs = JSON.parse(read(process.argv[2]));
 const site = process.argv[3];
-const old = JSON.parse(read(process.argv[4]));
-const anchors = Object.fromEntries(
-  Object.entries(old).map(([src, { hash }]) => [src, hash]),
-);
 const tables = {
   websites: "websites",
   podcasts: "podcasts",
@@ -43,7 +39,7 @@ for (const { url, body, data, date } of docs) {
     extension = "md";
   if (category === "travel") {
     extension = "mdx";
-    output = travel(body, meta, anchors);
+    output = travel(body, meta);
   } else if (tables[slug]) {
     meta.table = tables[slug];
     const fragment = load(body, null, false);
@@ -79,4 +75,3 @@ for (const { url, body, data, date } of docs) {
     "---\n" + stringify(meta, { lineWidth: 0 }) + "---\n\n" + output + "\n",
   );
 }
-writeFileSync("src/anchors.json", JSON.stringify(anchors, null, 2) + "\n");

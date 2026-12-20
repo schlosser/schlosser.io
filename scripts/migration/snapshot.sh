@@ -19,9 +19,8 @@ node -e 'console.log(JSON.stringify({aspectRatios:require("./src/generated/ratio
 )
 (
   cd "$dest"
-  node "$root/scripts/migration/convert.mjs" docs.json site source/_data/travelPhotos.json
+  node "$root/scripts/migration/convert.mjs" docs.json site
 )
 diff -ru "$dest/src/content" src/content
-diff "$dest/src/anchors.json" src/anchors.json
 node scripts/migration/parity.mjs "$dest/site" dist
 node scripts/migration/shuffle.mjs "$dest/site" dist "$dest/shuffle.json"

@@ -1,3 +1,4 @@
+import { anchor } from "./anchor.mjs";
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 import { escapeAttribute } from "entities";
@@ -5,18 +6,10 @@ import { escapeAttribute } from "entities";
 const json = (name) =>
   JSON.parse(readFileSync("src/" + name + ".json", "utf8"));
 let ratios;
-const anchors = json("anchors");
 const icon = readFileSync("src/lib/link.svg", "utf8");
 
 export function source(root, src) {
   return posix.join(root || "", src);
-}
-
-export function anchor(src) {
-  return (
-    anchors[src] ??
-    (src.startsWith("travel/") ? posix.parse(src).name : undefined)
-  );
 }
 
 // Identical markup for Markdown, MDX, cards and hero images.

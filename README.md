@@ -108,7 +108,7 @@ For per-photo parameters, replace an image line with a self-closing `Figure`. It
 <Figure src="./spain/seville-pattern-stars.jpg" id="seville-pattern-stars" />
 ```
 
-The Markdown processor records the images while building the layout. Travel Photos combines that metadata with the heroes and links straight to the corresponding figures. There is no manual Shuffle index. Old hashes live in `src/anchors.json` and new travel images default to the filename stem. **When moving a published photo, keep its original ID** by moving its key in the anchor map or passing the old ID to `Figure`. The blank entry for the Ricketts Glen waterfall preserves a photo that never had a permalink.
+The Markdown processor records the images while building the layout. Travel Photos combines that metadata with the heroes and links straight to the corresponding figures. There is no manual Shuffle index. Photo IDs come from the path below `travel/<trip>/`, with the extension removed and slashes replaced by hyphens. For example, `travel/chile/santiago/steps.jpg` gets `#santiago-steps`. When moving or renaming a published photo, use `<Figure src="./new.jpg" id="santiago-steps" />` to keep its link. An empty `id=""` omits the permalink and excludes the image from Shuffle, as with the Ricketts Glen waterfall.
 
 Images are resized by height to 20, 400, 800 and 1600 pixels. GIFs keep their original dimensions. The viewer requests the original on demand. Keep generated sizes, `public/img`, `public/css`, and `src/generated` out of Git.
 

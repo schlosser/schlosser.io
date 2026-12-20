@@ -1,8 +1,10 @@
+import { anchor } from "../../src/lib/anchor.mjs";
+import { escapeAttribute } from "entities";
 import assert from "node:assert/strict";
 import { load } from "cheerio";
 import { posix } from "node:path";
 // Walk the parsed fragment, including any nesting repaired by the HTML parser.
-export function travel(body, meta, anchors) {
+export function travel(body, meta) {
   const $ = load(body, null, false);
   const paths = $("figure")
     .toArray()
@@ -14,21 +16,19 @@ export function travel(body, meta, anchors) {
   function image(node) {
     assert.equal(node.attribs.class, "progressive-image with-viewer");
     const src = node.attribs["data-raw"].slice(13);
-    assert.equal(anchors[src] || undefined, node.attribs.id);
-    if (!node.attribs.id) anchors[src] = "";
     const alt = node.attribs["data-alt"];
     const fallback = posix
       .basename(src)
       .split(".")[0]
       .replaceAll("-", " ")
       .toLowerCase();
-    return (
-      "![" +
-      (alt.toLowerCase() === fallback ? "" : alt) +
-      "](./" +
-      posix.relative(root, src) +
-      ")"
-    );
+    const label = alt.toLowerCase() === fallback ? "" : alt;
+    const path = "./" + posix.relative(root, src);
+    if (node.attribs.id !== anchor(src)) {
+      const caption = label ? ` alt="${escapeAttribute(label)}"` : "";
+      return `<Figure src="${escapeAttribute(path)}" id="${escapeAttribute(node.attribs.id ?? "")}"${caption} />`;
+    }
+    return `![${label}](${path})`;
   }
   function blocks(parent) {
     const parts = [];
@@ -115,6 +115,6 @@ export function travel(body, meta, anchors) {
     return $.html(node);
   }
   const result = blocks($.root());
-  assert.equal(result.split("![").length - 1, paths.length);
+  assert.equal(result.match(/!\[|<Figure /g)?.length, paths.length);
   return result;
 }
