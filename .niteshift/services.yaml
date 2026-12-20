@@ -1,0 +1,9 @@
+services:
+  - name: web
+    command: bundle exec node_modules/.bin/gulp serve
+    port: 3000
+    environment:
+      - name: BUNDLE_FROZEN
+        value: "true"
+      - name: DISABLE_JEKYLL_PRESS
+        value: "true"
