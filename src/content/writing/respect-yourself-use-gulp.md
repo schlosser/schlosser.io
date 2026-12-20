@@ -1,5 +1,5 @@
 ---
-hero_style: full_bleed
+hero_style: large
 title: Respect Yourself! Use Gulp.
 date: 2016-01-10
 category: Writing
