@@ -157,3 +157,8 @@ body {
     }
   }
 }
+
+// Keep the outer grid lines just outside this cover's frame.
+.progressive-image[data-raw$="/writing/migrating-fast-with-agent-graphs.png"] img {
+  transform: scale(1.01);
+}
