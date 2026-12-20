@@ -3,13 +3,10 @@ hero_style: large
 title: Building the Image Grid from Google Photos
 date: 2016-06-26
 hero_image: writing/building-the-image-grid-from-google-photos-hero.png
-hero_caption: That was a great milkshake
 featured_image: writing/building-the-image-grid-from-google-photos.png
 description: In 2015, I decided to take a picture of everything I ate. Every sandwich, every chip, and every square of chocolate. For 365 days, if I ate it, I took a picture of it. When December rolled around, I had over 1,800 pictures with nowhere to put them. I couldn’t upload that many photos to Facebook or Instagram, and I hadn’t found a photo service that I liked enough to put my food photos on.
 imageRoot: writing
 ---
-
-#### Engineered for fast image loading and smooth scrolling
 
 In 2015, I decided to take a picture of everything I ate. Every sandwich, every chip, and every square of chocolate. For 365 days, if I ate it, I took a picture of it. When December rolled around, I had over 1,800 pictures with nowhere to put them. I couldn’t upload that many photos to Facebook or Instagram, and I hadn’t found a photo service that I liked enough to put my food photos on.
 

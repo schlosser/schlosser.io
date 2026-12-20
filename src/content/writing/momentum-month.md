@@ -13,8 +13,6 @@ featured_image: writing/momentum-month.png
 imageRoot: writing
 ---
 
-### We’re open sourcing the six-week curriculum we created to enable everyone at Ambrook to build their own AI workflows and automations.
-
 This January was our busiest month ever, with 4x the customer signups we’d had the year before, all showing up at once to set up their books, dig into the product, and brace for tax season.
 
 The ensuing three months up until Tax Day (April 15) were intense. We wouldn’t have survived it without our previous investment into process automation, internal tools, and engineering automations, but it was clear that a step-change was needed to handle this new level of scale. We knew that we couldn’t just rely on our engineering team to be building new internal tools and processes.
