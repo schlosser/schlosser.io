@@ -1,6 +1,6 @@
 body {
   .scrim {
-    background-color: $white;
+    background-color: inherit;
     bottom: 0;
     left: 0;
     opacity: 0;
@@ -156,4 +156,9 @@ body {
       }
     }
   }
+}
+
+// Keep the outer grid lines just outside this cover's frame.
+.progressive-image[data-raw$="/writing/migrating-fast-with-agent-graphs.png"] img {
+  transform: scale(1.01);
 }

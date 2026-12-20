@@ -184,7 +184,13 @@ const css =
         ga('send', 'pageview');
     </script>
   </head>
-  <body class={"with-hero-style-" + hero}>
+  <body
+    class={"with-hero-style-" + hero}
+    style={{
+      "--page-background": page?.background_color,
+      "--page-highlight": page?.highlight_color,
+    }}
+  >
     <div class="scrim"></div>
     {redirect ? (
       <header>

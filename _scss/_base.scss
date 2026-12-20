@@ -9,7 +9,7 @@ body {
 }
 
 body {
-  background-color: $white;
+  background-color: var(--page-background, #{$white});
 }
 
 h1,
@@ -37,6 +37,10 @@ hr {
   height: 1px;
   margin: 0;
   outline: 0;
+}
+
+a {
+  color: inherit;
 }
 
 p a,
@@ -75,7 +79,7 @@ img {
 }
 
 ::selection {
-  background-color: $light-gray;
+  background-color: var(--page-highlight, #{$light-gray});
   color: $black;
 }
 

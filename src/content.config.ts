@@ -14,6 +14,8 @@ const posts = defineCollection({
       .object({ authors: z.string(), name: z.string(), url: z.url() })
       .optional(),
     description: z.string(),
+    background_color: z.string().optional(),
+    highlight_color: z.string().optional(),
     featured_image: z.string(),
     hero_image: z.string().optional(),
     hero_style: z

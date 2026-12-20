@@ -83,6 +83,8 @@ redirect_from:
 
 Use `hero_image` for a different lead image. The other hero styles are `large`, `full_bleed`, and `none`. Collection order is newest first, with `order` resolving date ties. The homepage and related cards read the same collection. For a trip, include `cities` and either `start_date` and `end_date` or `time_period`. The existing list pages use `table` to select an Astro component backed by files in `_data/`.
 
+Set `background_color` and `highlight_color` in post front matter to override the light-mode page background and the shared color for text selection, code backgrounds and buttons. Both accept CSS colors.
+
 Featured homepage cards show the first 50 words of `excerpt`. RSS uses the whole excerpt for the newest 50 entries. Omit the field to use `description` in both places. The page metadata always uses `description`.
 
 Some imported articles have `format: html` to preserve complex markup literally. Remove the flag when intentionally converting those bodies to Markdown.

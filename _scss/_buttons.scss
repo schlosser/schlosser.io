@@ -1,7 +1,7 @@
 .button,
 %button {
   @extend %h5;
-  background-color: $lighter-gray;
+  background-color: var(--page-highlight, #{$lighter-gray});
   border: 0;
   color: $black;
   display: inline-block;

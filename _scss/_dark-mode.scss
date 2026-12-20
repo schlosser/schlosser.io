@@ -4,15 +4,12 @@
   background-color: $black;
   color: $white;
 
-  .scrim {
-    background-color: $black;
-  }
-
   p, h1, h2, h3, h4, h5, h6, .path, .component {
     color: $white;
   }
 
   .button {
+    background-color: $lighter-gray;
     color: $black;
   }
 
