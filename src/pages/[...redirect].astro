@@ -1,0 +1,32 @@
+---
+import Balance from "../components/Balance.astro";
+import Figure from "../components/Figure.astro";
+import Layout from "../components/Layout.astro";
+import { posts, redirects } from "../lib/site";
+
+export async function getStaticPaths() {
+  return Object.entries(redirects(await posts())).map(([from, to]) => ({
+    params: { redirect: from.slice(1, -1) },
+    props: { to },
+  }));
+}
+
+const { to } = Astro.props;
+---
+
+<Layout redirect={to}>
+  <div class="content">
+    <article class="">
+      <section class="text hero-image">
+        <Figure src="" class="" />
+      </section>
+      <section class="text"></section>
+    </article>
+  </div>
+  <div class="content">
+    <section>
+      <hr />
+    </section>
+  </div>
+  <Balance />
+</Layout>

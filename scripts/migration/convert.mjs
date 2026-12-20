@@ -11,7 +11,6 @@ const old = JSON.parse(read(process.argv[4]));
 const anchors = Object.fromEntries(
   Object.entries(old).map(([src, { hash }]) => [src, hash]),
 );
-const excerpts = {};
 const tables = {
   websites: "websites",
   podcasts: "podcasts",
@@ -20,7 +19,7 @@ const tables = {
   "travel-photos": "shuffle",
 };
 
-for (const { url, body, data, date, excerpt } of docs) {
+for (const { url, body, data, date } of docs) {
   assert(!body.includes("{%"), "Unprocessed Liquid in " + url);
   const [, category, slug] = url.split("/");
   const $ = load(read(site + url + "index.html"));
@@ -40,7 +39,6 @@ for (const { url, body, data, date, excerpt } of docs) {
   if (meta.link) meta.link = meta.link.replaceAll("&amp;", "&");
   if (slug === "i-hate-cross-browser-compatibility") meta.order = 1;
   meta.description = $("meta[name=description]").attr("content");
-  excerpts[url] = excerpt;
   let output = body.trim(),
     extension = "md";
   if (category === "travel") {
@@ -82,4 +80,3 @@ for (const { url, body, data, date, excerpt } of docs) {
   );
 }
 writeFileSync("src/anchors.json", JSON.stringify(anchors, null, 2) + "\n");
-writeFileSync("src/excerpts.json", JSON.stringify(excerpts, null, 2) + "\n");

@@ -23,6 +23,5 @@ node -e 'console.log(JSON.stringify({aspectRatios:require("./src/generated/ratio
 )
 diff -ru "$dest/src/content" src/content
 diff "$dest/src/anchors.json" src/anchors.json
-diff "$dest/src/excerpts.json" src/excerpts.json
 node scripts/migration/parity.mjs "$dest/site" dist
 node scripts/migration/shuffle.mjs "$dest/site" dist "$dest/shuffle.json"

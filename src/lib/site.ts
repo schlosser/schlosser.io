@@ -2,17 +2,8 @@ import { getCollection, type CollectionEntry } from "astro:content";
 import { decodeHTML } from "entities";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
-import snapshots from "../excerpts.json";
 
 export type Post = CollectionEntry<"posts">;
-export const sections = [
-  "teams",
-  "travel",
-  "writing",
-  "projects",
-  "lists",
-  "talks",
-];
 export const category = (post: Post) => post.id.split("/")[0];
 export const url = (post: Post) => "/" + post.id + "/";
 export const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -23,9 +14,7 @@ export const title = (s: string) =>
 export const data = (name: string) =>
   parse(readFileSync("_data/" + name + ".yml", "utf8"));
 export const excerpt = (post: Post) =>
-  post.data.excerpt ??
-  (snapshots as Record<string, string>)[url(post)] ??
-  post.data.description;
+  post.data.excerpt ?? post.data.description;
 export async function posts() {
   return (await getCollection("posts")).sort(
     (a, b) =>

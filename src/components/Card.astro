@@ -8,10 +8,7 @@ interface Props {
 }
 const { post, featured } = Astro.props;
 const page = post.data;
-const words = excerpt(post)
-  .replace(/<[^>]*>/g, "")
-  .trim()
-  .split(/\s+/);
+const words = excerpt(post).trim().split(/\s+/);
 ---
 
 <div class:list={["box", { featured }]}>
@@ -34,7 +31,7 @@ const words = excerpt(post)
     {featured && (
       <>
         <p>
-          {decodeHTML(words.slice(0, 50).join(" "))}{words.length > 50 ? "..." : ""}
+          {words.slice(0, 50).join(" ")}{words.length > 50 ? "..." : ""}
         </p>
         <a class="button" href={url(post)}>Continue Reading</a>
       </>

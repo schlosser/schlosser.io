@@ -15,7 +15,6 @@ documents = site.documents.map do |doc|
     url: doc.url,
     date: doc.date,
     body: doc.content,
-    excerpt: doc.data['excerpt'].to_s,
     data: doc.data.reject { |key, _| key == 'excerpt' }
   }
 end

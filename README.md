@@ -20,6 +20,15 @@ The first run generates four sizes for each original. Allow several minutes and 
 
 For the existing VPS, the manual transfer after a build is `rsync -avuzh dist/ dan:/srv/schlosser.io/public_html/`. For another static host, publish the contents of `dist/` with directory indexes enabled. The generated HTML includes the old redirect pages. No Ruby, Node process, host-specific redirects or CMS are required at runtime.
 
+## Pages
+
+- `src/pages/index.astro` contains the homepage introduction and the six sections in display order. Use `feature` for a lead story and six more cards, or `mini` for four cards.
+- `src/pages/[collection]/index.astro` lists all posts in a section.
+- `src/pages/[collection]/[slug].astro` renders one post through `Article.astro`.
+- `src/pages/[...redirect].astro` generates the legacy redirect pages from `redirect_from` in post front matter.
+
+All four use `src/components/Layout.astro` for the shared page shell.
+
 ## Writing
 
 Add a file under `src/content/{travel,writing,projects,teams,talks,lists}/`. A file named `writing/example.md` produces `/writing/example/`. Use Markdown for ordinary prose. Rename the same file to `.mdx` to mix in components. Use `src/pages/` for standalone Astro pages. Keep the slug stable or add the old path to `redirect_from`.
@@ -28,7 +37,8 @@ Add a file under `src/content/{travel,writing,projects,teams,talks,lists}/`. A f
 ---
 title: Example
 date: 2026-01-01
-description: A short summary for social cards and the feed.
+description: A short summary for search engines and social cards.
+excerpt: Optional plain text for the homepage and RSS.
 featured_image: teams/ambrook.jpg
 hero_style: normal
 redirect_from:
@@ -38,7 +48,9 @@ redirect_from:
 
 Use `hero_image` for a different lead image. The other hero styles are `large`, `full_bleed`, and `none`. Collection order is newest first, with `order` resolving date ties. The homepage and related cards read the same collection. For a trip, include `cities` and either `start_date` and `end_date` or `time_period`. The existing list pages use `table` to select an Astro component backed by files in `_data/`.
 
-The RSS endpoint takes the newest 50 entries. New posts use `description` as their excerpt unless you supply `excerpt`. Old posts retain their published HTML excerpts in `src/excerpts.json`. Set `excerpt` to override one when editing a post. Some imported articles have `format: html` to preserve complex markup literally. Remove the flag when intentionally converting those bodies to Markdown.
+Featured homepage cards show the first 50 words of `excerpt`. RSS uses the whole excerpt for the newest 50 entries. Omit the field to use `description` in both places. The page metadata always uses `description`.
+
+Some imported articles have `format: html` to preserve complex markup literally. Remove the flag when intentionally converting those bodies to Markdown.
 
 ## Travel photos
 
@@ -82,7 +94,7 @@ scripts/migration/snapshot.sh /tmp/schlosser-baseline
 node scripts/migration/assets.mjs
 ```
 
-Use a new directory. The script exports the original Git tree there, runs the pinned Jekyll bundle, then converts only the rendered document bodies. It compares the resulting files to the checked-in content and compares the original pages with the static build. It writes a per-photo audit to `shuffle.json`. The HTML comparison checks parsed structure, attributes, text, headings, links, captions, metadata, scripts, media order, IDs and literal code. It normalizes ordinary whitespace, numeric precision of aspect ratios, the CSS cache query, a malformed attribute, and the removed call to the unavailable font observer. Shuffle data is checked separately against actual target IDs and photo paths.
+Use a new directory. The script exports the original Git tree there, runs the pinned Jekyll bundle, then converts only the rendered document bodies. It compares the resulting files to the checked-in content and compares the original pages with the static build. It writes a per-photo audit to `shuffle.json`. The HTML comparison checks parsed structure, attributes, text, headings, links, captions, metadata, scripts, media order, IDs and literal code. It normalizes ordinary whitespace, numeric precision of aspect ratios, the CSS cache query, a malformed attribute, and the removed call to the unavailable font observer. RSS item summaries are checked against the original page descriptions because the old feed included full HTML fragments and lists. All other feed fields are compared directly. Shuffle data is checked separately against actual target IDs and photo paths.
 
 For a browser comparison, serve the original site with its original CSS, JS, fonts and image mount, then run `node scripts/migration/browser.mjs <old-origin> <new-origin>` with agent-browser installed. It measures rendered text and layout at desktop and phone widths. Keep the two test servers local. Third-party embeds and MathJax need network access.
 

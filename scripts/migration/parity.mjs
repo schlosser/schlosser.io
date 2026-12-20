@@ -98,6 +98,17 @@ for (const file of files)
   compare(file, snapshot(read(before, file)), snapshot(read(after, file)));
 function feed(dir) {
   const $ = load(read(dir, "rss.xml"), { xml: true });
+  if (dir === before) {
+    // The migrated posts use their original page descriptions as plain-text
+    // RSS summaries. Check those independently of the Astro excerpt helper.
+    for (const item of $("item")) {
+      const path = $(item).children("link").text().slice(1);
+      const page = load(read(before, path + "index.html"));
+      const summary = page('meta[name="description"]').attr("content");
+      assert(summary, "Missing original page description for " + path);
+      $(item).children("description").text(summary);
+    }
+  }
   return {
     feed: $("*")
       .toArray()
@@ -111,7 +122,7 @@ function feed(dir) {
 compare("rss.xml", feed(before), feed(after));
 console.log(
   files.length,
-  "HTML routes, RSS and redirects.",
+  "HTML routes, RSS (with plain-text summaries) and redirects.",
   failures,
   "differences",
 );
