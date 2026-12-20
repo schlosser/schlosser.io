@@ -1,0 +1,125 @@
+name: Site
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never interrupt an in-progress production transfer.
+concurrency:
+  group: site-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Identify the originals and free the runner's Git pack
+        id: originals
+        run: |
+          echo "tree=$(git rev-parse HEAD:_img/res/raw)" >> "$GITHUB_OUTPUT"
+          if [[ "$RUNNER_ENVIRONMENT" == github-hosted ]]; then
+            rm -rf "$GITHUB_WORKSPACE/.git"
+          fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.23.4'
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends graphicsmagick
+          npm ci
+
+      - run: npm run lint
+      - run: npm run format:check
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: photos
+        with:
+          path: |
+            _img/res/20
+            _img/res/400
+            _img/res/800
+            _img/res/1600
+          key: photos-ubuntu24-${{ steps.originals.outputs.tree }}-${{ hashFiles('scripts/assets.mjs') }}
+
+      # The checkout has newer timestamps than the cached variants.
+      - name: Mark exact cache hits as current
+        if: steps.photos.outputs.cache-hit == 'true'
+        run: find _img/res/{20,400,800,1600} -type f -exec touch {} +
+
+      - run: npm test
+      - run: npm run check
+      - name: Build the static site
+        run: |
+          # npm test already prepared the assets. Hard-link the photo library
+          # into the output instead of making a second 6.7 GiB copy.
+          unlink public/img
+          npm exec -- astro build
+          cp -al _img dist/img
+          test -s dist/index.html
+          test -s dist/rss.xml
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: site
+          path: dist/
+          if-no-files-found: error
+          include-hidden-files: true
+          compression-level: 0
+          retention-days: 1
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - name: Check that this commit is still on the tip of main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
+            echo "::error::Refusing to deploy an out-of-date commit."
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: dist
+
+      - name: Publish to the VPS
+        env:
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER }}
+          VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          : "${VPS_HOST:?Set VPS_HOST in production}"
+          : "${VPS_USER:?Set VPS_USER in production}"
+          : "${VPS_KNOWN_HOSTS:?Set VPS_KNOWN_HOSTS in production}"
+          : "${VPS_SSH_KEY:?Set VPS_SSH_KEY in production}"
+          test -s dist/index.html
+          umask 077
+          keys=$(mktemp -d)
+          trap 'rm -rf "$keys"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" > "$keys/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$keys/known_hosts"
+          unset VPS_SSH_KEY VPS_KNOWN_HOSTS
+          export RSYNC_RSH="ssh -p $VPS_PORT -i $keys/key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$keys/known_hosts"
+          rsync --recursive --checksum --delay-updates --stats -- dist/ "$VPS_USER@$VPS_HOST:/srv/schlosser.io/public_html/"
