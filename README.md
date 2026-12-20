@@ -25,7 +25,9 @@ Niteshift installs the recommended VS Code extensions and selects Niteshift Nite
 
 ## Deployment
 
-The [Site workflow](.github/workflows/site.yml) runs lint, formatting checks, tests, Astro checks and a static build on pull requests and pushes to `main`. Only a successful build of the current `main` can deploy. To redeploy manually, select **Actions → Site → Run workflow** on `main`.
+The [Site workflow](.github/workflows/site.yml) runs lint, formatting checks, tests, Astro checks and a static build on pull requests and pushes to `main`. A new build cancels an older build for the same pull request or branch. To redeploy manually, select **Actions → Site → Run workflow** on `main`.
+
+After a successful build on `main`, the deploy job checks the commit against `main` before downloading the site and again before publishing. If `main` has moved on, the job skips publishing without failing. Once a transfer starts, new pushes let it finish while the next build runs.
 
 The workflow caches resized images with a list of the original files and their Git blob IDs. If the originals change, it restores the latest available cache made with the same asset script and regenerates only changed or missing images. Deleted photos are removed from the restored cache. The `npm test` step logs how many images were reused and rebuilt. A new asset script or an empty cache requires a full resize.
 
