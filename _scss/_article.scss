@@ -219,6 +219,27 @@ article {
     }
   }
 
+  .scrollable-table {
+    margin: 2rem 0;
+    overflow-x: auto;
+
+    table {
+      width: 100%;
+      line-height: 1.5;
+      text-align: left;
+    }
+
+    th,
+    td {
+      padding: 0.6rem;
+      border-bottom: 1px solid $light-gray;
+    }
+
+    tbody td:first-child {
+      font-weight: $bold;
+    }
+  }
+
   table {
     thead {
       font-weight: $bold;
