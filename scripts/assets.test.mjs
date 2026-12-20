@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { test } from "node:test";
+import sharp from "sharp";
+
+test("CI reuses only matching images and drops deleted variants", async (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "photos-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const path = (name) => join(cwd, "_img/res", name);
+  mkdirSync(path("raw"), { recursive: true });
+  mkdirSync(join(cwd, "_scss"));
+  mkdirSync(join(cwd, "public"));
+  writeFileSync(join(cwd, "_scss/style.scss"), "");
+  const originals = join(cwd, "originals");
+  function run() {
+    // Use the same NUL-separated paths and Git blob IDs as the workflow.
+    const git = (...args) => execFileSync("git", args, { cwd });
+    git("add", "_img/res/raw");
+    const tree = git("write-tree").toString().trim();
+    writeFileSync(originals, git("ls-tree", "-rz", tree + ":_img/res/raw"));
+    return execFileSync(process.execPath, [resolve("scripts/assets.mjs")], {
+      cwd,
+      env: { ...process.env, PHOTO_ORIGINALS: originals },
+      encoding: "utf8",
+    });
+  }
+  execFileSync("git", ["init", "-q"], { cwd });
+  const photo = (name, background) =>
+    sharp({ create: { width: 2, height: 2, channels: 3, background } })
+      .png()
+      .toFile(path("raw/" + name));
+  await photo("ishøj photo.png", "blue");
+  await photo("changed.png", "red");
+  await photo("removed.png", "green");
+  assert.match(run(), /0 reused, 3 rebuilt, 12 variants generated/);
+
+  const before = readFileSync(path("20/changed.png"));
+  await photo("changed.png", "yellow");
+  utimesSync(path("raw/changed.png"), 1, 1);
+  utimesSync(path("raw/ishøj photo.png"), new Date(), new Date());
+  rmSync(path("raw/removed.png"));
+  assert.match(run(), /1 reused, 1 rebuilt, 4 variants generated/);
+  assert.notDeepEqual(readFileSync(path("20/changed.png")), before);
+  for (const size of [20, 400, 800, 1600]) {
+    assert.ok(!existsSync(path(size + "/removed.png")));
+  }
+
+  rmSync(path("20/changed.png"));
+  assert.match(run(), /1 reused, 1 rebuilt, 1 variant generated/);
+  assert.ok(existsSync(path("20/changed.png")));
+});

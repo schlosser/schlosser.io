@@ -26,6 +26,7 @@ jobs:
         id: originals
         run: |
           echo "tree=$(git rev-parse HEAD:_img/res/raw)" >> "$GITHUB_OUTPUT"
+          git ls-tree -rz HEAD:_img/res/raw > "$RUNNER_TEMP/originals"
           if [[ "$RUNNER_ENVIRONMENT" == github-hosted ]]; then
             rm -rf "$GITHUB_WORKSPACE/.git"
           fi
@@ -45,21 +46,20 @@ jobs:
       - run: npm run format:check
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: photos
         with:
           path: |
+            .photo-manifest
             _img/res/20
             _img/res/400
             _img/res/800
             _img/res/1600
-          key: photos-ubuntu24-${{ steps.originals.outputs.tree }}-${{ hashFiles('scripts/assets.mjs') }}
-
-      # The checkout has newer timestamps than the cached variants.
-      - name: Mark exact cache hits as current
-        if: steps.photos.outputs.cache-hit == 'true'
-        run: find _img/res/{20,400,800,1600} -type f -exec touch {} +
+          key: photos-ubuntu24-${{ hashFiles('scripts/assets.mjs') }}-${{ steps.originals.outputs.tree }}
+          restore-keys: |
+            photos-ubuntu24-${{ hashFiles('scripts/assets.mjs') }}-
 
       - run: npm test
+        env:
+          PHOTO_ORIGINALS: ${{ runner.temp }}/originals
       - run: npm run check
       - name: Build the static site
         run: |

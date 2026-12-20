@@ -7,9 +7,13 @@ end: present
 link: https://ambrook.com
 featured_image: teams/ambrook.jpg
 role: Co-Founder
-description: In September 2020, I left The Times to start Ambrook with two long-time friends, Mackenzie and Jeff. At Ambrook, we build software that makes it easy for farmers to manage back-office finances. Our first products made it easy to find and apply to farm funding. We've helped farmers apply to Coronavirus Food Assistance Program funding, and created a comprehensive farm funding library with hundreds of grants, loans, and other funding programs.
+description: In September 2020, I left The Times to start Ambrook with two long-time friends, Mackenzie and Jeff. We build software that brings banking and bookkeeping together for independent businesses in agriculture, trucking, and construction.
 ---
 
-In September 2020, I left The Times to start Ambrook with two long-time friends, <a href="https://twitter.com/ciaomack" target="_blank" rel="noopener noreferrer">Mackenzie</a> and <a href="https://jhil.co" target="_blank" rel="noopener noreferrer">Jeff</a>. At Ambrook, we build software that makes it easy for farmers to manage back-office finances. Our first products made it easy to find and apply to farm funding. We've helped farmers apply to Coronavirus Food Assistance Program funding, and created a comprehensive <a href="https://ambrook.ag/funding" target="_blank">farm funding library</a> with hundreds of grants, loans, and other funding programs.
+In September 2020, I left The Times to start <a href="https://ambrook.com">Ambrook</a> with two long-time friends, <a href="https://twitter.com/ciaomack" target="_blank" rel="noopener noreferrer">Mackenzie</a> and <a href="https://jhil.co" target="_blank" rel="noopener noreferrer">Jeff</a>. We build software that brings accounting, payments, and AI together to help American small businesses stay independent.
 
-Our current work is on a finance suite that saves producers time and money. These tools include cashflow tracking with per-crop accounting, bookkeeping features that save time and money on taxes, and cards that help automate expensing.
+In August, we announced our $30M Series B, led by Lachy Groom, participation from Thomson Reuters Ventures, Thrive Capital, Dylan Field at Field Ventures, Cameron Ventures, Akshay Kothari, Tomer London, Guillermo Rauch and more.
+
+We started out working with farmers and ranchers, building bookkeeping and payments software to be more profitable and sustainable. As we spent more time on farms, we learned that a lot of our customers also ran trucking businesses, rented out land, or owned construction companies. Over time, we have started to serve these businesses too.
+
+Today, Ambrook serves over 8,000 businesses across all 50 states, and is actively hiring! If you're interested in a role, please <a href="https://ambrook.com/careers">get in touch</a>!

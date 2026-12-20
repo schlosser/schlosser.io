@@ -7,6 +7,7 @@ _site
 .jekyll-cache
 
 # Responsive image output (resized images)
+/.photo-manifest
 _img/res/*
 !_img/res/raw/
 !_img/res/raw/*
