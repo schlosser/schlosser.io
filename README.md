@@ -25,37 +25,11 @@ Niteshift installs the recommended VS Code extensions and selects Niteshift Nite
 
 ## Deployment
 
-The [Site workflow](.github/workflows/site.yml) runs lint, formatting checks, tests, Astro checks and a static build on pull requests and pushes to `main`. A new build cancels an older build for the same pull request or branch. To redeploy manually, select **Actions → Site → Run workflow** on `main`.
+The [Site workflow](.github/workflows/site.yml) runs lint, formatting checks, tests, Astro checks and a static build on pull requests and pushes to `main`. A new build cancels an older build for the same pull request or branch.
 
 After a successful build on `main`, the deploy job checks the commit against `main` before downloading the site and again before publishing. If `main` has moved on, the job skips publishing without failing. Once a transfer starts, new pushes let it finish while the next build runs.
 
 The workflow caches resized images with a list of the original files and their Git blob IDs. If the originals change, it restores the latest available cache made with the same asset script and regenerates only changed or missing images. Deleted photos are removed from the restored cache. The `npm test` step logs how many images were reused and rebuilt. A new asset script or an empty cache requires a full resize.
-
-### One-time VPS setup
-
-1. Create a dedicated Ed25519 key for Actions. Restrict the key on the VPS to `rrsync` rooted at `/srv/schlosser.io/public_html/`. For example, prefix its entry in `authorized_keys` with `restrict,command="/usr/bin/rrsync -wo /srv/schlosser.io/public_html"` if that is the installed path. Remove `-no-del` from an existing forced command so it permits deletion. The workflow targets `./` relative to that root. An unrestricted key could delete files in the account's home directory. The VPS needs rsync and SSH reachable from GitHub-hosted runners.
-2. In [Settings → Environments](https://github.com/schlosser/schlosser.io/settings/environments), create `production`. Under **Deployment branches and tags**, choose **Selected branches and tags** and add only the branch `main`.
-3. Set these values in that environment before merging. The runner has no access to your local SSH alias `dan`. Use `ssh -G dan` to look up the hostname, user and port.
-
-| Setting | Kind | Value |
-| --- | --- | --- |
-| `VPS_HOST` | Variable | Hostname or IPv4 address |
-| `VPS_USER` | Variable | Deployment account on the VPS |
-| `VPS_PORT` | Variable | Optional SSH port, defaults to 22 |
-| `VPS_SSH_KEY` | Secret | Complete private key for the dedicated account, with line breaks and no passphrase |
-| `VPS_KNOWN_HOSTS` | Secret | Verified OpenSSH host key line for `VPS_HOST`, using `[host]:port` for a nonstandard port. Confirm the fingerprint against the VPS console. |
-
-The deploy job downloads the site built by CI and mirrors it over SSH. **Everything under `public_html/` that is absent from `dist/` is deleted at the end of the transfer**, including hidden files. Keep server-managed files outside that directory. Checksums avoid uploading unchanged photos when checkout timestamps change. Transfers run one at a time. A missing credential or mismatched host key stops the transfer.
-
-For a manual deployment using the original unrestricted `dan` SSH alias, preview the changes first. Review the deletion list and remove `--dry-run` to publish.
-
-```sh
-npm run build
-rsync --dry-run --itemize-changes --recursive --checksum --delay-updates \
-  --delete-delay --stats -- dist/ dan:/srv/schlosser.io/public_html/
-```
-
-For another static host, publish the contents of `dist/` with directory indexes enabled. The generated HTML includes the old redirect pages. No Ruby, Node process, host-specific redirects or CMS are required at runtime.
 
 ## Pages
 
@@ -125,18 +99,3 @@ For per-photo parameters, replace an image line with a self-closing `Figure`. It
 The Markdown processor records the images while building the layout. Travel Photos combines that metadata with the heroes and links straight to the corresponding figures. There is no manual Shuffle index. Photo IDs come from the path below `travel/<trip>/`, with the extension removed and slashes replaced by hyphens. For example, `travel/chile/santiago/steps.jpg` gets `#santiago-steps`. When moving or renaming a published photo, use `<Figure src="./new.jpg" id="santiago-steps" />` to keep its link. An empty `id=""` omits the permalink and excludes the image from Shuffle, as with the Ricketts Glen waterfall.
 
 Images are resized by height to 20, 400, 800 and 1600 pixels. GIFs keep their original dimensions. The viewer requests the original on demand. Keep generated sizes, `public/img`, `public/css`, and `src/generated` out of Git.
-
-## Migration verification
-
-The one-time conversion and independent checks are in `scripts/migration/`. The old renderer is needed only to reproduce the migration. After building, with Git history, Ruby and Bundler available, run this in a clean checkout of the migration branch.
-
-```sh
-scripts/migration/snapshot.sh /tmp/schlosser-baseline
-node scripts/migration/assets.mjs
-```
-
-Use a new directory. The script exports the original Git tree there, runs the pinned Jekyll bundle, then converts only the rendered document bodies. It compares the resulting files to the checked-in content and compares the original pages with the static build. It writes a per-photo audit to `shuffle.json`. The HTML comparison checks parsed structure, attributes, text, headings, links, captions, metadata, scripts, media order, IDs and literal code. It normalizes ordinary whitespace, numeric precision of aspect ratios, the CSS cache query, a malformed attribute, and the removed call to the unavailable font observer. RSS item summaries are checked against the original page descriptions because the old feed included full HTML fragments and lists. All other feed fields are compared directly. Shuffle data is checked separately against actual target IDs and photo paths.
-
-For a browser comparison, serve the original site with its original CSS, JS, fonts and image mount, then run `node scripts/migration/browser.mjs <old-origin> <new-origin>` with agent-browser installed. It measures rendered text and layout at desktop and phone widths. Keep the two test servers local. Third-party embeds and MathJax need network access.
-
-To audit pre-existing broken links separately, run `node scripts/migration/links.mjs <old-site> dist links.json` against the original development build with CSS, fonts and JS present. To verify a fresh image cache against the build, pass its image directory as a second argument to `node scripts/migration/assets.mjs dist <image-directory>`.
