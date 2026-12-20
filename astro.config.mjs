@@ -29,7 +29,12 @@ export default defineConfig({
   ],
   markdown: {
     processor: unified({ smartypants: false, remarkPlugins: [photos] }),
-    syntaxHighlight: false,
+    syntaxHighlight: "shiki",
+    shikiConfig: {
+      themes: { light: "github-light", dark: "github-dark" },
+      defaultColor: false,
+      wrap: true,
+    },
   },
   devToolbar: { enabled: false },
   compressHTML: false,

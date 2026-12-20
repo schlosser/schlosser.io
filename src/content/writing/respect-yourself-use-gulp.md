@@ -39,7 +39,7 @@ When [Jeff Hilnbrand](https://medium.com/u/2fa5ff90fb) and I started [Minimill](
 
 All with one command from terminal:
 
-```sh
+```bash
 gulp serve
 ```
 

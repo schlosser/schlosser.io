@@ -130,13 +130,17 @@ On devices that allow this to be overridden, there is a highlight color that app
 Once you have created different visual states for hover, focus, and active elements, it’s important to consider transitioning between these states. The most basic CSS transition syntax is as follows:
 
 ```css
-transition: [delay] [easing] [property];
+.btn {
+    transition: [delay] [easing] [property];
+}
 ```
 
 For example, to put a subtle transition on all properties, you would include:
 
 ```css
-transition: 0.3s ease all;
+.btn {
+    transition: 0.3s ease all;
+}
 ```
 
 ![Three buttons changing instantly on hover](./polish/no-transition.gif)

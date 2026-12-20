@@ -25,7 +25,7 @@ No problem, I thought, I probably mistyped my pin. I put my debit card back in t
 
 Declined again. This time I read the paper slip more carefully:
 
-```
+```plaintext
 Transaction Declined: This card has expired.
 ```
 
