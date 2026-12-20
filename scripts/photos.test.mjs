@@ -85,7 +85,7 @@ test("legacy grid size exceptions and ID survive conversion", () => {
   assert.equal(meta.imageRoot, "travel/test");
   assert.equal(
     output,
-    '<Photos id="grid" sizes="small">\n![](./one.jpg)\n![](./one.jpg)\n\n<Caption>Shared.</Caption>\n</Photos>',
+    '<Photos id="grid" sizes="small">\n  ![](./one.jpg)\n  ![](./one.jpg)\n\n  <Caption>Shared.</Caption>\n</Photos>',
   );
   assert.equal(
     compile(output).node.children[0].children[0].attributes[0].value,

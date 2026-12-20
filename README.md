@@ -14,6 +14,7 @@ npm run dev
 The first run generates four sizes for each original. Allow several minutes and about 2 GiB for the cache. Later runs reuse current files. Development watches content, components, styles and data. Restart after adding or replacing image files to refresh the cache and dimensions.
 
 - `npm run lint` checks JavaScript, TypeScript, Astro and MDX.
+- `npm run lint:fix` applies ESLint fixes, including two-space indentation inside `<Photos>`. VS Code also runs ESLint fixes on explicit MDX saves.
 - `npm run format` formats scripts and templates. `npm run format:check` checks without writing. Both exclude authored content to preserve photo rows.
 - `npm run check` checks the Astro components and TypeScript.
 - `npm test` exercises image markup, captions, grid conversion, and error handling.

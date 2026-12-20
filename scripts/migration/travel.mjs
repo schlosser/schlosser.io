@@ -37,7 +37,7 @@ export function travel(body, meta, anchors) {
       if (!text) continue;
       if (text.startsWith("<Caption") && parts.at(-1)?.endsWith("</Photos>")) {
         const group = parts.pop().slice(0, -"</Photos>".length);
-        parts.push(group + "\n" + text + "\n</Photos>");
+        parts.push(group + "\n  " + text + "\n</Photos>");
       } else parts.push(text);
     }
     return parts.join("\n\n");
@@ -68,7 +68,10 @@ export function travel(body, meta, anchors) {
         );
       const images = rows
         .map((r) =>
-          (r.is("figure") ? r : r.children()).toArray().map(image).join("\n"),
+          (r.is("figure") ? r : r.children())
+            .toArray()
+            .map((node) => "  " + image(node))
+            .join("\n"),
         )
         .join("\n\n");
       return (

@@ -2,10 +2,14 @@
   "cSpell.words": ["ambrook"],
   "eslint.validate": ["javascript", "typescript", "astro", "mdx"],
   "editor.formatOnSave": true,
+  "[mdx]": {
+    "editor.formatOnSave": false,
+    "editor.codeActionsOnSave": { "source.fixAll.eslint": "explicit" }
+  },
   "[javascript][typescript][json][jsonc]": {
     "editor.defaultFormatter": "esbenp.prettier-vscode"
   },
-  "[html][astro][markdown][mdx]": {
+  "[html][astro][markdown]": {
     "editor.formatOnSave": false
   }
 }

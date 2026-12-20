@@ -1,3 +1,4 @@
+import photosIndent from "./scripts/photos-indent.mjs";
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import astro from "eslint-plugin-astro";
@@ -43,5 +44,13 @@ export default defineConfig(
       "@typescript-eslint/no-unused-expressions": "off",
     },
   },
-  { ...mdx.flat, files: ["**/*.mdx"] },
+  {
+    ...mdx.flat,
+    files: ["**/*.mdx"],
+    plugins: {
+      ...mdx.flat.plugins,
+      site: { rules: { "photos-indent": photosIndent } },
+    },
+    rules: { ...mdx.flat.rules, "site/photos-indent": "error" },
+  },
 );
