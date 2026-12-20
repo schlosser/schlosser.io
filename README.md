@@ -27,6 +27,8 @@ Niteshift installs the recommended VS Code extensions and selects Niteshift Nite
 
 The [Site workflow](.github/workflows/site.yml) runs lint, formatting checks, tests, Astro checks and a static build on pull requests and pushes to `main`. Only a successful build of the current `main` can deploy. To redeploy manually, select **Actions → Site → Run workflow** on `main`.
 
+The workflow caches resized images with a list of the original files and their Git blob IDs. If the originals change, it restores the latest available cache made with the same asset script and regenerates only changed or missing images. Deleted photos are removed from the restored cache. The `npm test` step logs how many images were reused and rebuilt. A new asset script or an empty cache requires a full resize.
+
 ### One-time VPS setup
 
 1. Create a dedicated Ed25519 key for Actions. Restrict the key on the VPS to `rrsync` rooted at `/srv/schlosser.io/public_html/`. For example, prefix its entry in `authorized_keys` with `restrict,command="/usr/bin/rrsync -wo /srv/schlosser.io/public_html"` if that is the installed path. Remove `-no-del` from an existing forced command so it permits deletion. The workflow targets `./` relative to that root. An unrestricted key could delete files in the account's home directory. The VPS needs rsync and SSH reachable from GitHub-hosted runners.
