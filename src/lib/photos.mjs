@@ -1,3 +1,4 @@
+import { headingAnchors } from "./headings.mjs";
 import { figure, source } from "./figure.mjs";
 
 function element(name, props, children = []) {
@@ -149,13 +150,16 @@ export function travelSections(tree) {
 export default function remarkPhotos() {
   return (tree, file) => {
     const meta = file.data.astro.frontmatter;
-    if (/\/content\/travel\/[^/]+\.mdx$/.test(file.path.replaceAll("\\", "/")))
-      travelSections(tree);
-    if (meta.format !== "html")
-      meta.photos = transform(
-        tree,
-        meta.imageRoot,
-        file.path.endsWith(".mdx"),
-      ).map(({ src, id }) => (id === undefined ? { src } : { src, id }));
+    if (meta.format === "html") return;
+    const travel = /\/content\/travel\/[^/]+\.mdx$/.test(
+      file.path.replaceAll("\\", "/"),
+    );
+    if (travel) travelSections(tree);
+    const photos = transform(tree, meta.imageRoot, file.path.endsWith(".mdx"));
+    if (travel)
+      headingAnchors(tree, photos, meta.hero_image ?? meta.featured_image);
+    meta.photos = photos.map(({ src, id }) =>
+      id === undefined ? { src } : { src, id },
+    );
   };
 }

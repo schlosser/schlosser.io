@@ -1,3 +1,4 @@
+import { slug } from "github-slugger";
 import { anchor } from "../../src/lib/anchor.mjs";
 import { escapeAttribute } from "entities";
 import assert from "node:assert/strict";
@@ -86,7 +87,14 @@ export function travel(body, meta) {
     if (el.is("section,div")) {
       assert(el.is("section,.section"));
       const content = blocks(el);
-      if (el.is("section.text") && !id && node.parent.type === "root")
+      const heading = el.children().first();
+      const automatic =
+        heading.is("h2") && node.attribs.id === slug(heading.text().trim());
+      if (
+        el.is("section.text") &&
+        (!id || automatic) &&
+        node.parent.type === "root"
+      )
         return content;
       if (el.is("section:not(.text)"))
         return (
@@ -111,6 +119,7 @@ export function travel(body, meta) {
     assert(el.is("p,h2,h3,h5"), $.html(node));
     const text = el.html().trim().replace(/\s+/g, " ");
     if (el.is("p") && !id) return text || "<p></p>";
+    if (el.is("h2") && !id && !el.children().length) return "## " + text;
     if (el.is("h5")) return "<Caption" + id + ">" + text + "</Caption>";
     return $.html(node);
   }

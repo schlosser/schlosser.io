@@ -1,3 +1,4 @@
+import { slug } from "github-slugger";
 import { load } from "cheerio";
 import { readFileSync, readdirSync } from "node:fs";
 import { isDeepStrictEqual as equal } from "node:util";
@@ -16,8 +17,29 @@ assert.deepEqual(
   JSON.parse(read(after, "redirects.json")),
 );
 const collapse = (s) => s.replace(/[ \t\r\n]+/g, " ").trim();
-function snapshot(html) {
+function snapshot(html, addTravelLinks = false) {
   const $ = load(html);
+  if (addTravelLinks) {
+    // Expect the old city ID to move to its heading, and new headings to
+    // gain unique permalinks. All other IDs still have to match exactly.
+    const used = new Set(
+      $("[id]")
+        .toArray()
+        .map((e) => e.attribs.id),
+    );
+    for (const heading of $("article h2:not([id])")) {
+      const base = slug($(heading).text().trim());
+      const section = $(heading).parent("section");
+      if (section.attr("id") === base) {
+        section.removeAttr("id");
+        used.delete(base);
+      }
+      let id = base;
+      for (let i = 1; used.has(id); i++) id = base + "-" + i;
+      used.add(id);
+      $(heading).attr("id", id);
+    }
+  }
   $("script#photos").remove();
   $("script")
     .filter((i, e) => $(e).text().includes("TRAVEL_PHOTOS ="))
@@ -95,7 +117,11 @@ function compare(file, a, b) {
   }
 }
 for (const file of files)
-  compare(file, snapshot(read(before, file)), snapshot(read(after, file)));
+  compare(
+    file,
+    snapshot(read(before, file), /^travel\/[^/]+\/index.html$/.test(file)),
+    snapshot(read(after, file)),
+  );
 function feed(dir) {
   const $ = load(read(dir, "rss.xml"), { xml: true });
   if (dir === before) {

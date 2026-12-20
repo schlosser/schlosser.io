@@ -81,7 +81,7 @@ Some imported articles have `format: html` to preserve complex markup literally.
 
 Store originals in `_img/res/raw/`. Set `imageRoot` in front matter to a directory inside that folder. For example, the France and Spain essay uses `imageRoot: travel`. A standalone Markdown image uses the same progressive figure as the Astro component. An empty alt uses the existing filename convention.
 
-In travel MDX, write ordinary Markdown at the left margin. The renderer groups it into a text section. A level-two heading starts a new text section. Use a plain `<section>` for full-width content. Normal text width resumes after `</section>`. Keep an explicit `<section class="text" id="…">` when a published link targets the section itself.
+In travel MDX, write ordinary Markdown at the left margin. The renderer groups it into a text section. A level-two heading starts a new text section and gets a permalink. For example, `## Seward` gives you `#seward`. Repeated titles get suffixes such as `#seward-1`. To preserve a link when renaming a heading, use `<h2 id="seward">Visiting Seward</h2>`. Use a plain `<section>` for full-width content. Normal text width resumes after `</section>`. Keep an explicit `<section class="text" id="…">` when a published link targets the section itself.
 
 In MDX, consecutive images inside `Photos` form a row. Indent children by two spaces for readability. Leave a blank line between rows. A single image has no grid wrapper. Two images share the width equally and three use thirds. The optional caption accepts inline Markdown.
 

@@ -1,3 +1,4 @@
+import { headingAnchors } from "../src/lib/headings.mjs";
 import { anchor } from "../src/lib/anchor.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -163,4 +164,22 @@ test("travel permalinks use the subpath below the trip directory", () => {
   const src = "travel/us-escaping-ny-20/pa/pa-waterfall.jpg";
   const $ = load(figure({ src, id: "" }));
   assert.equal($("figure[id], .self-link").length, 0);
+});
+
+test("H2 anchors avoid explicit links, photo IDs and repeated titles", () => {
+  const tree = unified().use(parse).use(mdx).parse(`## **Seward**
+
+## Seward
+
+<h2>Rome</h2>
+
+<h2 id="rome">Original</h2>
+
+## View`);
+  headingAnchors(tree, [{ src: "travel/test/view.jpg" }]);
+  const ids = tree.children.map(
+    (node) =>
+      node.data?.hProperties?.id ?? node.children[0].attributes[0].value,
+  );
+  assert.deepEqual(ids, ["seward", "seward-1", "rome-1", "rome", "view-1"]);
 });
