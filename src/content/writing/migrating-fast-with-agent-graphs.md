@@ -7,6 +7,8 @@ original_publication:
   url: https://ambrook.com/engineering/ai/migrating-fast-with-agent-graphs-design-system-material-ui-base-ui
 description: How we used agent graphs to migrate Ambrook’s design system from Material UI to Base UI in just over two weeks.
 hero_style: normal
+background_color: rgb(255, 254, 245)
+highlight_color: rgba(205, 155, 55, 0.04)
 cta: Ambrook Engineering
 link: https://ambrook.com/engineering
 featured_image: writing/migrating-fast-with-agent-graphs.png

@@ -81,6 +81,10 @@ ol li {
   margin-bottom: 1.5rem;
 }
 
+code:not(pre code) {
+  font-size: 0.875em;
+}
+
 strong {
   font-weight: $bold;
 }

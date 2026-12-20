@@ -80,7 +80,7 @@ article {
   }
 
   pre {
-    background-color: $lighter-gray;
+    background-color: var(--page-highlight, #{$lighter-gray});
     color: $black;
     margin: 1.5rem 0;
     overflow: scroll;
@@ -92,7 +92,7 @@ article {
     }
 
     code {
-      background-color: $lighter-gray;
+      background-color: transparent;
       color: $black;
       line-height: 1.15;
       padding: 0;
@@ -100,7 +100,7 @@ article {
   }
 
   code {
-    background-color: $lighter-gray;
+    background-color: var(--page-highlight, #{$lighter-gray});
     font-family: $monospace;
     margin: 0;
     padding: 0.25rem 0.5rem;
