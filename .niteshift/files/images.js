@@ -23,9 +23,19 @@ if (photos.some(needsResize)) {
 }
 
 // Gulp's metadata task also overwrites the tracked travelPhotos.json.
+function dimensions(path) {
+  try {
+    return sizeOf(path);
+  } catch (error) {
+    // Some photos have EXIF headers larger than image-size's 512 KiB read limit.
+    if (!error.message.includes("exceeded buffer limits")) throw error;
+    return sizeOf(fs.readFileSync(path));
+  }
+}
+
 const aspectRatios = {};
 for (const name of photos) {
-  const { width, height } = sizeOf(root + "/raw/" + name);
+  const { width, height } = dimensions(root + "/raw/" + name);
   aspectRatios[name] = Number((width / height).toFixed(3));
 }
 fs.writeFileSync("_data/responsiveMetadata.json", JSON.stringify({ aspectRatios, sizes }));
