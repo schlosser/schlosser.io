@@ -12,7 +12,13 @@ export function headingAnchors(tree, photos, hero) {
       node.attributes?.find((a) => a.name === "id")?.value ??
       node.data?.hProperties?.id;
     if (id != null) used.add(id);
-    else if (
+    // A literal MDX heading bypasses Astro's automatic Markdown IDs.
+    else if (node.type === "heading" && node.depth === 3) {
+      node.type = "mdxJsxFlowElement";
+      node.name = "h3";
+      node.attributes = [];
+      delete node.depth;
+    } else if (
       node.name === "h2" ||
       (node.type === "heading" && node.depth === 2)
     )

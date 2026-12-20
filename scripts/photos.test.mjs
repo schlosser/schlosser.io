@@ -183,3 +183,19 @@ test("H2 anchors avoid explicit links, photo IDs and repeated titles", () => {
   );
   assert.deepEqual(ids, ["seward", "seward-1", "rome-1", "rome", "view-1"]);
 });
+
+test("Markdown subtitles keep inline formatting without automatic anchors", () => {
+  const tree = unified()
+    .use(parse)
+    .use(mdx)
+    .parse("## Paris\n\n### An *Artist's* Paradise\n\n### Paris");
+  travelSections(tree);
+  headingAnchors(tree, []);
+  assert.equal(tree.children.length, 1);
+  const [city, subtitle, repeat] = tree.children[0].children;
+  assert.equal(city.data.hProperties.id, "paris");
+  assert.equal(subtitle.name, "h3");
+  assert.equal(subtitle.children[1].type, "emphasis");
+  assert.deepEqual(subtitle.attributes, []);
+  assert.deepEqual(repeat.attributes, []);
+});

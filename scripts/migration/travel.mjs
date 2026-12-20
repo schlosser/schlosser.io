@@ -119,7 +119,12 @@ export function travel(body, meta) {
     assert(el.is("p,h2,h3,h5"), $.html(node));
     const text = el.html().trim().replace(/\s+/g, " ");
     if (el.is("p") && !id) return text || "<p></p>";
-    if (el.is("h2") && !id && !el.children().length) return "## " + text;
+    if (
+      el.is("h2,h3") &&
+      !Object.keys(node.attribs).length &&
+      !el.children().length
+    )
+      return (el.is("h2") ? "## " : "### ") + text;
     if (el.is("h5")) return "<Caption" + id + ">" + text + "</Caption>";
     return $.html(node);
   }
