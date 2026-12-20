@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if ! command -v bundle >/dev/null || ! command -v gm >/dev/null || ! dpkg -s ruby-dev >/dev/null 2>&1; then
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y ruby-dev ruby-bundler graphicsmagick
+fi
+
+export BUNDLE_FROZEN=true
+bundle check || BUNDLE_JOBS=4 MAKEFLAGS=-j4 bundle install
+corepack yarn@1.22.22 install --frozen-lockfile --ignore-scripts
+
+# Reuse existing variants instead of running the destructive responsive:clean task.
+export OMP_NUM_THREADS=1
+node .niteshift/files/images.js
