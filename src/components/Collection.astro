@@ -1,0 +1,51 @@
+---
+import { capitalize, category, posts } from "../lib/site";
+import Card from "./Card.astro";
+interface Props {
+  section: string;
+  mode: "mini" | "feature" | "related" | "all";
+  exclude?: string;
+}
+const { section, mode, exclude } = Astro.props;
+const items = (await posts()).filter(
+  (p) => category(p) === section && p.id !== exclude,
+);
+const href = "/" + section + "/";
+const name = capitalize(section);
+---
+
+<section class="collection">
+  {mode !== "all" && (
+    <div class="collection-header">
+      <h2>
+        <span class="component">
+          <a href={href}>
+            {mode === "related" ? "More " : ""}
+            {name}
+          </a>
+        </span>
+      </h2>
+      {mode !== "related" && (
+        <a href={href} class="text-button">
+          More <span class="hide-mobile">{name}</span>
+        </a>
+      )}
+    </div>
+  )}
+  <div class:list={["boxes", { mini: mode === "mini" }]}>
+    {mode === "feature" ? (
+      <div class="feature-section">
+        <Card post={items[0]} featured />
+        <div class="alongside-featured">
+          {items.slice(1, 7).map((post) => (
+            <Card post={post} />
+          ))}
+        </div>
+      </div>
+    ) : (
+      items
+        .slice(0, mode === "mini" ? 4 : mode === "related" ? 8 : undefined)
+        .map((post) => <Card post={post} />)
+    )}
+  </div>
+</section>

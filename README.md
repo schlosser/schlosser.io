@@ -1,160 +1,89 @@
-[schlosser.io](https://schlosser.io)
-========================================
+# [schlosser.io](https://schlosser.io)
 
-[schlosser.io](https://schlosser.io) is built using [Gulp][gulp], [Jekyll][jekyll], and [SCSS][scss].
+Astro builds the entire site into `dist/`. The web server only needs to serve files and directory indexes.
 
-## Features
+## Local development
 
-- Install the project in just three commands (see "Developing" below).
-- Use [Jekyll][jekyll] for content management and templating.
-- Use [GraphicsMagick][graphicsmagick] to resize images for responsive / retina loading.
-- Use [SCSS][scss] to keep our CSS organized into logical components.
-- Use [Autoprefixer][autoprefixer] to automatically insert browser prefixes where necessary to handle cross browser compatibility.
-- Use [Browsersync][browsersync] to automatically launch a development version of our website, reload the page whenever we change the HTML, and inject changes to CSS, JavaScript, and images with needing to reload.
-- Use [HTML Minifier][htmlmin], [CSSNano][cssnano], [UglifyJS][uglifyjs], and [ImageMin][imagemin] to compress and optimize our HTML, CSS, JavaScript, and images, respectively.
-- Use [SCSS-Lint][scss-lint], [JSHint][jshint], and [JSCS][jscs] to perform [linting][linting] and style checking on our SCSS and JavaScript files.
+Install Node 22.23.4 or newer and GraphicsMagick (`brew install graphicsmagick` on macOS). Run the commands from the repository root.
 
-All with one command from the terminal:
-
-```bash
-gulp serve
+```sh
+npm ci
+npm run dev
 ```
 
-## Setup
+The first run generates four sizes for each original. Allow several minutes and about 2 GiB for the cache. Later runs reuse current files. Development watches content, components, styles and data. Restart after adding or replacing image files to refresh the cache and dimensions.
 
-Install [yarn][yarn-install]. Then, install gulp:
+- `npm run check` checks the Astro components and TypeScript.
+- `npm test` exercises image markup, captions, grid conversion, and error handling.
+- `npm run build` creates a self-contained static site, including the original photos.
+- `npm run preview` serves that build locally.
 
-```bash
-yarn global add gulp  # May require `sudo`
+For the existing VPS, the manual transfer after a build is `rsync -avuzh dist/ dan:/srv/schlosser.io/public_html/`. For another static host, publish the contents of `dist/` with directory indexes enabled. The generated HTML includes the old redirect pages. No Ruby, Node process, host-specific redirects or CMS are required at runtime.
+
+## Writing
+
+Add a file under `src/content/{travel,writing,projects,teams,talks,lists}/`. A file named `writing/example.md` produces `/writing/example/`. Use Markdown for ordinary prose. Rename the same file to `.mdx` to mix in components. Use `src/pages/` for standalone Astro pages. Keep the slug stable or add the old path to `redirect_from`.
+
+```yaml
+---
+title: Example
+date: 2026-01-01
+description: A short summary for social cards and the feed.
+featured_image: teams/ambrook.jpg
+hero_style: normal
+redirect_from:
+  - /old-example/
+---
 ```
 
-Then, install [GraphicsMagick][graphicsmagick]. I do this via brew:
+Use `hero_image` for a different lead image. The other hero styles are `large`, `full_bleed`, and `none`. Collection order is newest first, with `order` resolving date ties. The homepage and related cards read the same collection. For a trip, include `cities` and either `start_date` and `end_date` or `time_period`. The existing list pages use `table` to select an Astro component backed by files in `_data/`.
 
-```bash
-brew install graphicsmagick
+The RSS endpoint takes the newest 50 entries. New posts use `description` as their excerpt unless you supply `excerpt`. Old posts retain their published HTML excerpts in `src/excerpts.json`. Set `excerpt` to override one when editing a post. Some imported articles have `format: html` to preserve complex markup literally. Remove the flag when intentionally converting those bodies to Markdown.
+
+## Travel photos
+
+Store originals in `_img/res/raw/`. Set `imageRoot` in front matter to a directory inside that folder. For example, the France and Spain essay uses `imageRoot: travel`. A standalone Markdown image uses the same progressive figure as the Astro component. An empty alt uses the existing filename convention.
+
+In MDX, consecutive images inside `Photos` form a row. Leave a blank line between rows. A single image has no grid wrapper. Two images share the width equally and three use thirds. The optional caption accepts inline Markdown. Keep the surrounding sections for the site's original margins.
+
+```mdx
+<section>
+
+<Photos>
+![](./spain/seville-pattern-stars.jpg)
+![](./spain/seville-pattern-zip-zags.jpg)
+
+![](./spain/seville-pattern-boomerangs.jpg)
+![](./spain/seville-pattern-diamonds.jpg)
+![](./spain/seville-pattern-hexagon.jpg)
+
+<Caption>Each room in the palace had a different tiling treatment. These are just five of the hundreds of different variations.</Caption>
+</Photos>
+
+</section>
 ```
 
-You have done so successfully if you can run `gm -help` without any errors.  Finally, generate the responsive images. (This can take a while!)
+For per-photo parameters, replace an image line with a self-closing `Figure`. It accepts literal `src`, `alt`, `id`, `class`, `link`, and `target` strings. The default class is `with-viewer`. A linked image can use `class=""` to disable zoom. For exceptional historical row widths use `<Photos sizes="small xl">` with one width per row (`small`, `large`, or `xl`).
 
-```bash
-gulp responsive
+```mdx
+<Figure src="./spain/seville-pattern-stars.jpg" id="seville-pattern-stars" />
 ```
 
-## Usage
+The Markdown processor records the images while building the layout. Travel Photos combines that metadata with the heroes and links straight to the corresponding figures. There is no manual Shuffle index. Old hashes live in `src/anchors.json` and new travel images default to the filename stem. **When moving a published photo, keep its original ID** by moving its key in the anchor map or passing the old ID to `Figure`. The blank entry for the Ricketts Glen waterfall preserves a photo that never had a permalink.
 
-### Developing
+Images are resized by height to 20, 400, 800 and 1600 pixels. GIFs pass through. The viewer requests the original on demand. Keep generated sizes, `public/img`, `public/css`, and `src/generated` out of Git.
 
-```bash
-yarn                   # One time
-bundle install         # One time
-gulp serve
+## Migration verification
+
+The one-time conversion and independent checks are in `scripts/migration/`. The old renderer is needed only to reproduce the migration. After building, with Git history, Ruby and Bundler available, run this in a clean checkout of the migration branch.
+
+```sh
+scripts/migration/snapshot.sh /tmp/schlosser-baseline
+node scripts/migration/assets.mjs
 ```
 
-### A Note on Directory Structure and Compilation
+Use a new directory. The script exports the original Git tree there, runs the pinned Jekyll bundle, then converts only the rendered document bodies. It compares the resulting files to the checked-in content and compares the original pages with the static build. It writes a per-photo audit to `shuffle.json`. The HTML comparison checks parsed structure, attributes, text, headings, links, captions, metadata, scripts, media order, IDs and literal code. It normalizes ordinary whitespace, numeric precision of aspect ratios, the CSS cache query, a malformed attribute, and the removed call to the unavailable font observer. Shuffle data is checked separately against actual target IDs and photo paths.
 
-Because Gulp and Jekyll to not play nice historically, static assets need to be generated into two different folders:
+For a browser comparison, serve the original site with its original CSS, JS, fonts and image mount, then run `node scripts/migration/browser.mjs <old-origin> <new-origin>` with agent-browser installed. It measures rendered text and layout at desktop and phone widths. Keep the two test servers local. Third-party embeds and MathJax need network access.
 
-* SCSS source files live in `_scss/` and compile to both  `css/` and `_site/css/` 
-* JavaScript source files live in `_js/` and compile to both  `js/` and `_site/js/`
-* Images in `_img/` compile to both  `img/` and `_site/img/`
-
-> **Note:** the root level `css/`, `js/`, and `img/` folders are in the `.gitignore` and are regularly deleted.  **Modifications to these folders may be lost without warning!** Instead, edit source files in the corresponding underscore-prefixed folders.
-
-### Responsive Images
-
-
-Responsive images live in the `/_img/res` folder. Place images that you wish to resize into the `/_img/res/raw` folder.  To resize them, run
-
-```bash
-gulp responsive [--dir some/path ] # Becomes /_img/res/raw/some/path
-```
-
-This will create subdirectories within the `/_img/res/` folder with resized images in each.  By default, it creates the folders `20/`, `200/`, `800/`, and `1600/`, with images resized to those heights in pixels in each one. Then, these images will be copied into `/_site/img/res/<size>` for static access. 
-
-For example, if `/_img/res/raw/test.png` has resolution 5120x3200, running `gulp responsive` will create a 32x20px image at `/_img/res/20/test.png`, a 320x200px image at `/_img/res/200/test.png`, etc. After running `gulp serve`, those files will be available statically at `/img/res/<size>/test.png`. In addition, data about these images (filename / aspect ratio pairs, and generated sizes) is generated into `/_data/responsiveMetatdata.json`.
-
-You can customize what size images are generated by changing the `responsiveSizes` variable at the top of `Gulpfile.js`.
-
-> **Note:** By default, responsive resizing is not included in the `gulp serve` command, as it can be very computationally expensive. This can be enabled by uncommenting `['responsive']` in the `images` and `images:optimized` tasks.
->
-> **Note:** By default, generated images and `/_data/responsiveMetadata.json` are included in the `.gitignore`.
-
-## Gulp Commands
-
-An overview of Gulp commands available:
-
-### `gulp build`
-
-Builds the site into the `_site` directory.  This includes:
-
-- SCSS w/ linting, sourcemaps and autoprefixing
-- JS linting and uglification
-- Image optimization and resizing
-- Jekyll build
-
-### `gulp build:optimized`
-
-This is used for distributing an optimized version of the site (for deployment).  It includes everything from `gulp build` as well as:
-- SCSS minification
-- CSS / JS inline-sourcing 
-- more rigorous image optimization
-
-### `gulp responsive`
-
-Resizes images in the `_img/res/raw` directory into `_img/res/<size>` directories, for several different heights in pixels (default: 20, 200, 800, 1600).
-
-### `gulp watch`
-
-Watchs for changes in local files and rebuilds parts of the site as necessary, into the `dist` directory.
-
-### `gulp serve`
-
-Runs `gulp watch` in the background, and serves the `dist` directory at `localhost:3000` with automatic reloading using [Browsersync][browsersync].
-
-### `gulp deploy`
-
-For use by Dan only.  Deploys to `https://schlosser.io/`, but won't do so without proper authentication.
-
-## Structure
-
-```bash
-├── _img/             # All images that will be hosted statically.
-    └── res/          # Responsive images
-        ├── 20/       # 20px tall images
-        ├── 200/      # 200px tall images
-        ├── ...       # ...
-        └── raw/      # Full size images
-├── _includes/        # Jekyll HTML includes
-├── _js/              # JavaScript libraries and scripts, pre-compilation
-├── _layouts/         # Jekyll HTML layouts
-├── _posts/           # Jekyll HTML/Markdown posts
-├── _scss/            # Stylesheets, pre-compliation
-├── _site/            # GENERATED Jekyll builds the site into this directory
-├── css/              # GENERATED Gulp builds SCSS into this directory
-├── js/               # GENERATED Gulp builds JS into this directory
-├── img/              # GENERATED Gulp builds images into this directory
-├── node_modules/     # GENERATED NPM installs JS modules here.
-├── _config.yml       # Metadata associated with the site.
-├── Gulpfile.js       # Controls Gulp, used for building the website
-├── index.html        # The root HTML file for the website
-├── LICENSE.md        # This project's license
-├── package.json      # Dependencies
-└── README.md         # This file
-```
-
-[autoprefixer]: https://css-tricks.com/autoprefixer/
-[browsersync]: http://www.browsersync.io/
-[cssnano]: http://cssnano.co/
-[gulp]: http://gulpjs.com/
-[handlebars]: http://handlebarsjs.com/
-[htmlmin]: https://github.com/kangax/html-minifier
-[graphicsmagick]: http://www.graphicsmagick.org/index.html
-[imagemin]: https://github.com/imagemin/imagemin
-[jekyll]: https://jekyllrb.com/
-[jscs]: http://jscs.info/
-[jshint]: http://jshint.com/
-[linting]: https://en.wikipedia.org/wiki/Lint_%28software%29
-[scss-lint]: https://github.com/brigade/scss-lint
-[scss]: http://sass-lang.com/
-[uglifyjs]: https://github.com/mishoo/UglifyJS
-[yarn-install]: https://classic.yarnpkg.com/en/docs/install/
+To audit pre-existing broken links separately, run `node scripts/migration/links.mjs <old-site> dist links.json` against the original development build with CSS, fonts and JS present. To verify a fresh image cache against the build, pass its image directory as a second argument to `node scripts/migration/assets.mjs dist <image-directory>`.

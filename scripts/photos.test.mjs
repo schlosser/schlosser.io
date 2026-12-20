@@ -1,0 +1,120 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { load } from "cheerio";
+import { unified } from "unified";
+import parse from "remark-parse";
+import mdx from "remark-mdx";
+import { travel } from "./migration/travel.mjs";
+import { transform } from "../src/lib/photos.mjs";
+import { figure } from "../src/lib/figure.mjs";
+
+function compile(input) {
+  const tree = unified().use(parse).use(mdx).parse(input);
+  const photos = transform(tree, "travel/test");
+  return { photos, node: tree.children[0] };
+}
+
+test("mixed rows share a rich caption and preserve their order", () => {
+  const { node, photos } = compile(`<Photos>
+![One](./one.jpg)
+![](./two.jpg)
+
+![](./three.jpg)
+![](./four.jpg)
+![](./five.jpg)
+
+<Caption>A **bold** [link](/).</Caption>
+</Photos>`);
+  assert.deepEqual(
+    photos.map((p) => p.src),
+    ["one", "two", "three", "four", "five"].map(
+      (n) => "travel/test/" + n + ".jpg",
+    ),
+  );
+  assert.equal(photos[0].alt, "One");
+  const [grid, caption] = node.children;
+  assert.deepEqual(
+    grid.children.map((row) => [row.attributes[0].value, row.children.length]),
+    [
+      ["large", 2],
+      ["small", 3],
+    ],
+  );
+  assert.equal(caption.name, "Caption");
+  assert.deepEqual(
+    caption.children.map((c) => c.type),
+    ["text", "strong", "text", "link", "text"],
+  );
+});
+
+test("standalone Markdown and explicit MDX figures use the same renderer", () => {
+  const src = "travel/japan-18/misc/flight-takeoff.jpg";
+  const md = unified().use(parse).parse("![Jet](./flight-takeoff.jpg)");
+  transform(md, "travel/japan-18/misc", false);
+  assert.equal(md.children[0].value, figure({ src, alt: "Jet" }));
+  const $ = load(md.children[0].value);
+  assert.equal($("figure.with-viewer").attr("id"), "misc-flight-takeoff");
+  assert.equal($(".self-link").attr("href"), "#misc-flight-takeoff");
+  const { photos } = compile(
+    '<Figure src="./new.jpg" id="original" class="force-small" />',
+  );
+  assert.deepEqual(photos, [
+    { src: "travel/test/new.jpg", id: "original", class: "force-small" },
+  ]);
+  const linked = load(
+    figure({ src, link: "/travel/", target: "_blank", alt: '"quoted" & <x>' }),
+  );
+  assert.equal(linked(".progressive-link").attr("target"), "_blank");
+  assert.equal(linked("img").attr("alt"), '"quoted" & <x>');
+  assert.equal(linked(".self-link").length, 0);
+});
+
+test("legacy grid size exceptions and ID survive conversion", () => {
+  const src = "travel/test/one.jpg";
+  const image =
+    '<figure class="progressive-image with-viewer" id="first" data-raw="/img/res/raw/' +
+    src +
+    '" data-alt="One"></figure>';
+  const input =
+    '<div class="image-set" id="grid"><div class="small">' +
+    image +
+    image +
+    "</div></div><h5>Shared.</h5>";
+  const meta = {};
+  const output = travel(input, meta, { [src]: "first" });
+  assert.equal(meta.imageRoot, "travel/test");
+  assert.equal(
+    output,
+    '<Photos id="grid" sizes="small">\n![](./one.jpg)\n![](./one.jpg)\n\n<Caption>Shared.</Caption>\n</Photos>',
+  );
+  assert.equal(
+    compile(output).node.children[0].children[0].attributes[0].value,
+    "small",
+  );
+  assert.throws(() =>
+    travel(input + "<aside>Unknown</aside>", {}, { [src]: "first" }),
+  );
+});
+test("invalid syntax and missing assets fail loudly", () => {
+  assert.throws(() => compile("<Photos>\nNot an image\n</Photos>"));
+  assert.throws(() =>
+    compile('<Photos sizes="small large">\n![](./one.jpg)\n</Photos>'),
+  );
+  assert.throws(() => compile('<Figure src="./one.jpg" typo="bad" />'));
+  assert.throws(() => figure({ src: "missing.jpg" }), /Missing image/);
+});
+
+test("explicit IDs and default Markdown images can share a row", () => {
+  const { node, photos } = compile(`<Photos>
+![](./one.jpg)
+<Figure src="./moved.jpg" id="published" />
+
+<Figure src="./two.jpg" class="with-viewer" />
+![](./three.jpg)
+</Photos>`);
+  assert.deepEqual(
+    node.children[0].children.map((row) => row.children.length),
+    [2, 2],
+  );
+  assert.equal(photos[1].id, "published");
+});

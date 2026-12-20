@@ -1,0 +1,43 @@
+---
+import { decodeHTML } from "entities";
+import { type Post, title, url, excerpt } from "../lib/site";
+import Figure from "./Figure.astro";
+interface Props {
+  post: Post;
+  featured?: boolean;
+}
+const { post, featured } = Astro.props;
+const page = post.data;
+const words = excerpt(post)
+  .replace(/<[^>]*>/g, "")
+  .trim()
+  .split(/\s+/);
+---
+
+<div class:list={["box", { featured }]}>
+  <div class="figure-wrapper">
+    <Figure
+      src={
+        featured
+          ? (page.hero_image ?? page.featured_image)
+          : page.featured_image
+      }
+      alt={decodeHTML(page.title)}
+      link={url(post)}
+      class={featured ? "" : "force-small"}
+    />
+  </div>
+  <div>
+    <h3>
+      <a href={url(post)}>{title(page.title)}</a>
+    </h3>
+    {featured && (
+      <>
+        <p>
+          {decodeHTML(words.slice(0, 50).join(" "))}{words.length > 50 ? "..." : ""}
+        </p>
+        <a class="button" href={url(post)}>Continue Reading</a>
+      </>
+    )}
+  </div>
+</div>

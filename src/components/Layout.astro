@@ -1,0 +1,313 @@
+---
+import { decodeHTML } from "entities";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import meta from "../meta.json";
+import { data, title, capitalize, type Post } from "../lib/site";
+interface Props {
+  post?: Post;
+  section?: string;
+  redirect?: string;
+}
+const { post, section, redirect } = Astro.props;
+const page = post?.data;
+const name = decodeHTML(page?.title ?? meta.title);
+const desc = page?.description ?? meta.description;
+const image =
+  meta.root + (page ? "/img/res/800/" + page.featured_image : meta.image);
+const hero = page?.hero_style ?? "normal";
+const css =
+  "/css/style.min.css?" +
+  createHash("md5")
+    .update(readFileSync("public/css/style.min.css"))
+    .digest("hex");
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    {redirect ? (
+      <>
+        <meta charset="utf-8" />
+        <title>Redirecting&hellip;</title>
+        <link rel="canonical" href={redirect} />
+        <meta http-equiv="refresh" content={"0; url=" + redirect} />
+        <meta name="robots" content="noindex" />
+      </>
+    ) : (
+      <>
+        <title>{name}</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="description" content={desc} />
+        <meta name="robots" content="NOODP, index, follow" />
+        <meta itemprop="name" content={name} />
+        <meta itemprop="description" content={desc} />
+        <meta itemprop="image" content={image} />
+        <!-- Twitter Card data -->
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:site" content={meta.twitter_handle} />
+        <meta name="twitter:title" content={name} />
+        <meta name="twitter:description" content={desc} />
+        <meta name="twitter:creator" content={meta.twitter_handle} />
+        <meta name="twitter:image:src" content={image} />
+        <meta name="twitter:domain" content={meta.domain} />
+        <!-- Open Graph data (Facebook) -->
+        <meta property="og:title" content={name} />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content={meta.root + Astro.url.pathname} />
+        <meta property="og:image" content={image} />
+        <meta property="og:description" content={desc} />
+        <!-- Apple Icons -->
+        <link
+          rel="apple-touch-icon-precomposed"
+          sizes="57x57"
+          href="/img/favicon/apple-touch-icon-57x57.png"
+        />
+        <link
+          rel="apple-touch-icon-precomposed"
+          sizes="114x114"
+          href="/img/favicon/apple-touch-icon-114x114.png"
+        />
+        <link
+          rel="apple-touch-icon-precomposed"
+          sizes="72x72"
+          href="/img/favicon/apple-touch-icon-72x72.png"
+        />
+        <link
+          rel="apple-touch-icon-precomposed"
+          sizes="144x144"
+          href="/img/favicon/apple-touch-icon-144x144.png"
+        />
+        <link
+          rel="apple-touch-icon-precomposed"
+          sizes="60x60"
+          href="/img/favicon/apple-touch-icon-60x60.png"
+        />
+        <link
+          rel="apple-touch-icon-precomposed"
+          sizes="120x120"
+          href="/img/favicon/apple-touch-icon-120x120.png"
+        />
+        <link
+          rel="apple-touch-icon-precomposed"
+          sizes="76x76"
+          href="/img/favicon/apple-touch-icon-76x76.png"
+        />
+        <link
+          rel="apple-touch-icon-precomposed"
+          sizes="152x152"
+          href="/img/favicon/apple-touch-icon-152x152.png"
+        />
+        <!-- Standard Icons -->
+        <link
+          rel="icon"
+          type="image/png"
+          href="/img/favicon/favicon-196x196.png"
+          sizes="196x196"
+        />
+        <link
+          rel="icon"
+          type="image/png"
+          href="/img/favicon/favicon-96x96.png"
+          sizes="96x96"
+        />
+        <link
+          rel="icon"
+          type="image/png"
+          href="/img/favicon/favicon-32x32.png"
+          sizes="32x32"
+        />
+        <link
+          rel="icon"
+          type="image/png"
+          href="/img/favicon/favicon-16x16.png"
+          sizes="16x16"
+        />
+        <link
+          rel="icon"
+          type="image/png"
+          href="/img/favicon/favicon-128.png"
+          sizes="128x128"
+        />
+        <!-- Microsoft Metadata -->
+        <meta name="application-name" content={name} />
+        <meta name="msapplication-TileColor" content="" />
+        <meta
+          name="msapplication-TileImage"
+          content="/img/favicon/mstile-144x144.png"
+        />
+        <meta
+          name="msapplication-square70x70logo"
+          content="/img/favicon/mstile-70x70.png"
+        />
+        <meta
+          name="msapplication-square150x150logo"
+          content="/img/favicon/mstile-150x150.png"
+        />
+        <meta
+          name="msapplication-wide310x150logo"
+          content="/img/favicon/mstile-310x150.png"
+        />
+        <meta
+          name="msapplication-square310x310logo"
+          content="/img/favicon/mstile-310x310.png"
+        />
+      </>
+    )}
+    <meta name="theme-color" content="" />
+    <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css?family=Inconsolata:400&display=swap"
+    />
+    <link rel="preload" as="style" href={css} />
+    <link
+      rel="preload"
+      href="/font/MDSystem-Regular.otf"
+      as="font"
+      crossorigin
+    />
+    <link rel="preload" href="/font/MDSystem-Dark.otf" as="font" crossorigin />
+    <link rel="preload" href="/font/MDSystem-Heavy.otf" as="font" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css?family=Inconsolata:400&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" type="text/css" href={css} />
+    <script is:inline>
+        (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
+        (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
+        m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
+        })(window,document,'script','//www.google-analytics.com/analytics.js','ga');
+        ga('create', 'UA-40705748-1', 'auto');
+        ga('send', 'pageview');
+    </script>
+  </head>
+  <body class={"with-hero-style-" + hero}>
+    <div class="scrim"></div>
+    {redirect ? (
+      <header>
+        <div class="content">
+          <h1>&nbsp;</h1>
+        </div>
+      </header>
+    ) : (
+      section && (
+        <header>
+          <div class="content">
+            <p class="path">
+              <span class="component">
+                <a href="/">Dan Schlosser</a>
+              </span>
+              {post && (
+                <>
+                  <span class="slash">/</span>{" "}
+                  <span class="component capitalize">
+                    <a href={"/" + section + "/"}>{section}</a>
+                  </span>
+                </>
+              )}
+              <span class="slash">/</span> <br class="mobile-only" />
+            </p>
+            {hero !== "full_bleed" && (
+              <h1>{title(page?.title ?? capitalize(section))}</h1>
+            )}
+          </div>
+        </header>
+      )
+    )}
+    <slot />
+<script is:inline type="text/javascript" src="/js/progressive-image.js"></script>
+<script is:inline type="text/javascript">
+    var figures = document.getElementsByClassName('progressive-image');
+    for (var i = 0; i < figures.length; i++) {
+        new ProgressiveImage(figures[i]);
+    }
+</script>
+<script is:inline type="text/x-mathjax-config">
+  MathJax.Hub.Config({
+    "HTML-CSS": {
+      linebreaks: {
+        automatic: true
+      }
+    },
+    SVG: {
+      linebreaks: {
+        automatic: true
+      }
+    },
+    extensions: [
+      "tex2jax.js",
+      "MathMenu.js",
+      "MathZoom.js",
+      "AssistiveMML.js",
+      "a11y/accessibility-menu.js"
+    ],
+    tex2jax: {
+      inlineMath: [['$', '$']],
+      displayMath: [['$$', '$$']]
+    },
+    jax: ["input/TeX", "output/CommonHTML"],
+    TeX: {
+      extensions: [
+        "AMSmath.js",
+        "AMSsymbols.js",
+        "noErrors.js",
+        "noUndefined.js",
+      ]
+    }
+  });
+</script>
+<script is:inline type="text/javascript" async
+  src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/MathJax.js?config=TeX-MML-AM_CHTML">
+</script>
+    {!redirect && (
+      <>
+        <div class="content">
+          <section>
+            <hr />
+          </section>
+        </div>
+        <footer>
+          <div class="content">
+            <div class="footer-wrapper">
+              <div class="about-wrapper">
+                <h2>
+                  <a href="/">
+                    Dan<br />Schlosser
+                  </a>
+                </h2>
+              </div>
+              <div class="links-wrapper">
+                <div class="pages">
+                  <h3>
+                    <a href="/teams/">Teams</a> &middot;
+                    <a href="/travel/">Travel</a> &middot;
+                    <a href="/writing/">Writing</a> &middot;
+                    <a href="/projects/">Projects</a> &middot;
+                    <a href="/lists/">Lists</a> &middot;
+                    <a href="/talks/">Talks</a>
+                  </h3>
+                </div>
+                <div class="links">
+                  <h3>
+                    {data("social").map(
+                      (account: { title: string; url: string }, i: number) => (
+                        <>
+                          {i > 0 && " · "}
+                          <a href={account.url}>{account.title}</a>
+                        </>
+                      ),
+                    )}
+                  </h3>
+                </div>
+              </div>
+            </div>
+          </div>
+        </footer>
+      </>
+    )}
+    <script is:inline src="/js/global-listeners.js"></script>
+  </body>
+</html>

@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import { load } from "cheerio";
+import { posix } from "node:path";
+// Walk the parsed fragment, including any nesting repaired by the HTML parser.
+export function travel(body, meta, anchors) {
+  const $ = load(body, null, false);
+  const paths = $("figure")
+    .toArray()
+    .map((e) => e.attribs["data-raw"].slice(13));
+  let root = posix.dirname(paths[0]);
+  while (!paths.every((p) => p.startsWith(root + "/")))
+    root = posix.dirname(root);
+  meta.imageRoot = root;
+  function image(node) {
+    assert.equal(node.attribs.class, "progressive-image with-viewer");
+    const src = node.attribs["data-raw"].slice(13);
+    assert.equal(anchors[src] || undefined, node.attribs.id);
+    if (!node.attribs.id) anchors[src] = "";
+    const alt = node.attribs["data-alt"];
+    const fallback = posix
+      .basename(src)
+      .split(".")[0]
+      .replaceAll("-", " ")
+      .toLowerCase();
+    return (
+      "![" +
+      (alt.toLowerCase() === fallback ? "" : alt) +
+      "](./" +
+      posix.relative(root, src) +
+      ")"
+    );
+  }
+  function blocks(parent) {
+    const parts = [];
+    for (const child of parent.contents()) {
+      const text = block(child);
+      if (!text) continue;
+      if (text.startsWith("<Caption") && parts.at(-1)?.endsWith("</Photos>")) {
+        const group = parts.pop().slice(0, -"</Photos>".length);
+        parts.push(group + "\n" + text + "\n</Photos>");
+      } else parts.push(text);
+    }
+    return parts.join("\n\n");
+  }
+  function block(node) {
+    if (node.type === "text")
+      return node.data.trim()
+        ? "{" + JSON.stringify(node.data.trim()) + "}"
+        : "";
+    const el = $(node);
+    const id =
+      !el.is("figure") && node.attribs.id
+        ? ' id="' + node.attribs.id + '"'
+        : "";
+    if (el.is("figure,.image-set")) {
+      const rows = el.is("figure")
+        ? [el]
+        : el
+            .children()
+            .toArray()
+            .map((e) => $(e));
+      const sizes = rows.map((r) => r.attr("class"));
+      const override =
+        !el.is("figure") &&
+        rows.some(
+          (r, i) =>
+            sizes[i] !== (r.children().length === 2 ? "large" : "small"),
+        );
+      const images = rows
+        .map((r) =>
+          (r.is("figure") ? r : r.children()).toArray().map(image).join("\n"),
+        )
+        .join("\n\n");
+      return (
+        "<Photos" +
+        id +
+        (override ? ' sizes="' + sizes.join(" ") + '"' : "") +
+        ">\n" +
+        images +
+        "\n</Photos>"
+      );
+    }
+    if (el.is("section,div")) {
+      assert(el.is("section,.section"));
+      return (
+        "<" +
+        node.name +
+        (node.attribs.class ? ' class="' + node.attribs.class + '"' : "") +
+        id +
+        ">\n\n" +
+        blocks(el) +
+        "\n\n</" +
+        node.name +
+        ">"
+      );
+    }
+    assert(el.is("p,h2,h3,h5"), $.html(node));
+    const text = el.html().trim().replace(/\s+/g, " ");
+    if (el.is("p") && !id) return text || "<p></p>";
+    if (el.is("h5")) return "<Caption" + id + ">" + text + "</Caption>";
+    return $.html(node);
+  }
+  const result = blocks($.root());
+  assert.equal(result.split("![").length - 1, paths.length);
+  return result;
+}

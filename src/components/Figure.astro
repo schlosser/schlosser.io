@@ -1,0 +1,13 @@
+---
+import { figure } from "../lib/figure.mjs";
+interface Props {
+  src: string;
+  alt?: string;
+  id?: string;
+  class?: string;
+  link?: string;
+  target?: string;
+}
+---
+
+<Fragment set:html={figure(Astro.props)} />

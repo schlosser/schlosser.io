@@ -1,9 +1,7 @@
 services:
   - name: web
-    command: bundle exec node_modules/.bin/gulp serve
+    command: npm run dev -- --host 0.0.0.0 --port 3000
     port: 3000
     environment:
-      - name: BUNDLE_FROZEN
-        value: "true"
-      - name: DISABLE_JEKYLL_PRESS
-        value: "true"
+      - name: __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS
+        value: ".preview.niteshift.dev"
