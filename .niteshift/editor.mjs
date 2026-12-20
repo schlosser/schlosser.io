@@ -27,8 +27,9 @@ if (existsSync(file)) {
   const errors = [];
   const current = parse(settings, errors);
   if (errors.length) throw new Error("Invalid editor workspace");
-  // Match the Niteshift chat code block, including MDX front matter.
   const defaults = {
+    "workbench.startupEditor": "none",
+    // Match the Niteshift chat code block, including MDX front matter.
     "workbench.colorTheme": "niteshift-nite",
     "workbench.preferredLightColorTheme": "niteshift-nite",
     "workbench.preferredDarkColorTheme": "niteshift-nite",
