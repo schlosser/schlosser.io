@@ -21,9 +21,29 @@ The first run generates four sizes for each original. Allow several minutes and 
 - `npm run build` creates a self-contained static site, including the original photos.
 - `npm run preview` serves that build locally.
 
-For the existing VPS, the manual transfer after a build is `rsync -avuzh dist/ dan:/srv/schlosser.io/public_html/`. For another static host, publish the contents of `dist/` with directory indexes enabled. The generated HTML includes the old redirect pages. No Ruby, Node process, host-specific redirects or CMS are required at runtime.
-
 Niteshift installs the recommended VS Code extensions and selects Niteshift Nite with chat-style YAML colors (Ayu Mirage Unbordered is also installed) for this workspace. If the editor was already open, run **Developer: Reload Window**. Local VS Code users can install the workspace recommendations without changing their theme.
+
+## Deployment
+
+The [Site workflow](.github/workflows/site.yml) runs lint, formatting checks, tests, Astro checks and a static build on pull requests and pushes to `main`. Only a successful build of the current `main` can deploy. To redeploy manually, select **Actions → Site → Run workflow** on `main`.
+
+### One-time VPS setup
+
+1. Create a dedicated Ed25519 key for Actions. Authorize its public key on the VPS for a user with write access limited to `/srv/schlosser.io/public_html/`. The VPS needs rsync and SSH reachable from GitHub-hosted runners.
+2. In [Settings → Environments](https://github.com/schlosser/schlosser.io/settings/environments), create `production`. Under **Deployment branches and tags**, choose **Selected branches and tags** and add only the branch `main`.
+3. Set these values in that environment before merging. The runner has no access to your local SSH alias `dan`. Use `ssh -G dan` to look up the hostname, user and port.
+
+| Setting | Kind | Value |
+| --- | --- | --- |
+| `VPS_HOST` | Variable | Hostname or IPv4 address |
+| `VPS_USER` | Variable | Deployment account on the VPS |
+| `VPS_PORT` | Variable | Optional SSH port, defaults to 22 |
+| `VPS_SSH_KEY` | Secret | Complete private key for the dedicated account, with line breaks and no passphrase |
+| `VPS_KNOWN_HOSTS` | Secret | Verified OpenSSH host key line for `VPS_HOST`, using `[host]:port` for a nonstandard port. Confirm the fingerprint against the VPS console. |
+
+The deploy job downloads the exact site built by CI and uses rsync over SSH. Checksums avoid uploading unchanged photos when checkout timestamps change. Transfers run one at a time and leave server-only files in place, so remove obsolete pages separately. A missing credential or mismatched host key stops the transfer.
+
+For a manual deployment, run `npm run build` and `rsync -avuzh dist/ dan:/srv/schlosser.io/public_html/`. For another static host, publish the contents of `dist/` with directory indexes enabled. The generated HTML includes the old redirect pages. No Ruby, Node process, host-specific redirects or CMS are required at runtime.
 
 ## Pages
 
