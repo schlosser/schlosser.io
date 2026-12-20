@@ -29,7 +29,7 @@ The [Site workflow](.github/workflows/site.yml) runs lint, formatting checks, te
 
 ### One-time VPS setup
 
-1. Create a dedicated Ed25519 key for Actions. Restrict the key on the VPS to `rrsync` rooted at `/srv/schlosser.io/public_html/`. For example, prefix its entry in `authorized_keys` with `restrict,command="/usr/bin/rrsync -wo -no-del /srv/schlosser.io/public_html"` if that is the installed path. The workflow targets `./` relative to that root. An unrestricted key would write to the account's home directory. The VPS needs rsync and SSH reachable from GitHub-hosted runners.
+1. Create a dedicated Ed25519 key for Actions. Restrict the key on the VPS to `rrsync` rooted at `/srv/schlosser.io/public_html/`. For example, prefix its entry in `authorized_keys` with `restrict,command="/usr/bin/rrsync -wo /srv/schlosser.io/public_html"` if that is the installed path. Remove `-no-del` from an existing forced command so it permits deletion. The workflow targets `./` relative to that root. An unrestricted key could delete files in the account's home directory. The VPS needs rsync and SSH reachable from GitHub-hosted runners.
 2. In [Settings → Environments](https://github.com/schlosser/schlosser.io/settings/environments), create `production`. Under **Deployment branches and tags**, choose **Selected branches and tags** and add only the branch `main`.
 3. Set these values in that environment before merging. The runner has no access to your local SSH alias `dan`. Use `ssh -G dan` to look up the hostname, user and port.
 
@@ -41,9 +41,17 @@ The [Site workflow](.github/workflows/site.yml) runs lint, formatting checks, te
 | `VPS_SSH_KEY` | Secret | Complete private key for the dedicated account, with line breaks and no passphrase |
 | `VPS_KNOWN_HOSTS` | Secret | Verified OpenSSH host key line for `VPS_HOST`, using `[host]:port` for a nonstandard port. Confirm the fingerprint against the VPS console. |
 
-The deploy job downloads the exact site built by CI and uses rsync over SSH. Checksums avoid uploading unchanged photos when checkout timestamps change. Transfers run one at a time and leave server-only files in place, so remove obsolete pages separately. A missing credential or mismatched host key stops the transfer.
+The deploy job downloads the site built by CI and mirrors it over SSH. **Everything under `public_html/` that is absent from `dist/` is deleted at the end of the transfer**, including hidden files. Keep server-managed files outside that directory. Checksums avoid uploading unchanged photos when checkout timestamps change. Transfers run one at a time. A missing credential or mismatched host key stops the transfer.
 
-For a manual deployment using the original unrestricted `dan` SSH alias, run `npm run build` and `rsync -avuzh dist/ dan:/srv/schlosser.io/public_html/`. For another static host, publish the contents of `dist/` with directory indexes enabled. The generated HTML includes the old redirect pages. No Ruby, Node process, host-specific redirects or CMS are required at runtime.
+For a manual deployment using the original unrestricted `dan` SSH alias, preview the changes first. Review the deletion list and remove `--dry-run` to publish.
+
+```sh
+npm run build
+rsync --dry-run --itemize-changes --recursive --checksum --delay-updates \
+  --delete-delay --stats -- dist/ dan:/srv/schlosser.io/public_html/
+```
+
+For another static host, publish the contents of `dist/` with directory indexes enabled. The generated HTML includes the old redirect pages. No Ruby, Node process, host-specific redirects or CMS are required at runtime.
 
 ## Pages
 

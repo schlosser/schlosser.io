@@ -114,7 +114,10 @@ jobs:
           : "${VPS_USER:?Set VPS_USER in production}"
           : "${VPS_KNOWN_HOSTS:?Set VPS_KNOWN_HOSTS in production}"
           : "${VPS_SSH_KEY:?Set VPS_SSH_KEY in production}"
+          # Refuse to mirror an incomplete download over the live site.
           test -s dist/index.html
+          test -s dist/rss.xml
+          test -d dist/img/res/raw
           umask 077
           keys=$(mktemp -d)
           trap 'rm -rf "$keys"' EXIT
@@ -123,4 +126,6 @@ jobs:
           unset VPS_SSH_KEY VPS_KNOWN_HOSTS
           export RSYNC_RSH="ssh -p $VPS_PORT -i $keys/key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$keys/known_hosts"
           # The deploy key runs rrsync with the site's public_html as its root.
-          rsync --recursive --checksum --delay-updates --stats -- dist/ "$VPS_USER@$VPS_HOST:./"
+          rsync --recursive --checksum --delay-updates \
+            --delete-delay --stats \
+            -- dist/ "$VPS_USER@$VPS_HOST:./"
