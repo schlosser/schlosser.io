@@ -71,7 +71,7 @@ For per-photo parameters, replace an image line with a self-closing `Figure`. It
 
 The Markdown processor records the images while building the layout. Travel Photos combines that metadata with the heroes and links straight to the corresponding figures. There is no manual Shuffle index. Old hashes live in `src/anchors.json` and new travel images default to the filename stem. **When moving a published photo, keep its original ID** by moving its key in the anchor map or passing the old ID to `Figure`. The blank entry for the Ricketts Glen waterfall preserves a photo that never had a permalink.
 
-Images are resized by height to 20, 400, 800 and 1600 pixels. GIFs pass through. The viewer requests the original on demand. Keep generated sizes, `public/img`, `public/css`, and `src/generated` out of Git.
+Images are resized by height to 20, 400, 800 and 1600 pixels. GIFs keep their original dimensions. The viewer requests the original on demand. Keep generated sizes, `public/img`, `public/css`, and `src/generated` out of Git.
 
 ## Migration verification
 

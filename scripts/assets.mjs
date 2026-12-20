@@ -7,7 +7,6 @@ import {
   writeFileSync,
   existsSync,
   symlinkSync,
-  copyFileSync,
   renameSync,
 } from "node:fs";
 import { dirname } from "node:path";
@@ -32,11 +31,11 @@ async function worker() {
         continue;
       mkdirSync(dirname(output), { recursive: true });
       const temp = dirname(output) + "/.tmp-" + name.split("/").pop();
-      if (/\.gif$/i.test(name)) copyFileSync(input, temp);
-      else
-        await run("gm", ["convert", input, "-resize", "x" + size, temp], {
-          env: { ...process.env, OMP_NUM_THREADS: "1" },
-        });
+      // The original pipeline converted GIFs without resizing their frames.
+      const resize = /\.gif$/i.test(name) ? [] : ["-resize", "x" + size];
+      await run("gm", ["convert", input, ...resize, temp], {
+        env: { ...process.env, OMP_NUM_THREADS: "1" },
+      });
       renameSync(temp, output);
     }
   }
