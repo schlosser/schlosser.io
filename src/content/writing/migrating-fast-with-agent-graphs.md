@@ -1,15 +1,15 @@
 ---
 title: Migrating Fast with Agent Graphs
 date: 2026-08-06
+original_publication:
+  authors: Adam Markon and me
+  name: Ambrook's Engineering Blog
+  url: https://ambrook.com/engineering/ai/migrating-fast-with-agent-graphs-design-system-material-ui-base-ui
 description: How we used agent graphs to migrate Ambrook’s design system from Material UI to Base UI in just over two weeks.
 hero_style: normal
 featured_image: writing/migrating-fast-with-agent-graphs.png
 imageRoot: writing
 ---
-
-_By Dan Schlosser, Adam Markon_
-
-_This post was originally published on [Ambrook's Engineering blog](https://ambrook.com/engineering/ai/migrating-fast-with-agent-graphs-design-system-material-ui-base-ui)._
 
 Every large migration eventually forces a choice between two bad options.
 

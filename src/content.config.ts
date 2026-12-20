@@ -10,6 +10,9 @@ const posts = defineCollection({
     title: z.string(),
     excerpt: z.string().optional(),
     date: z.coerce.date(),
+    original_publication: z
+      .object({ authors: z.string(), name: z.string(), url: z.url() })
+      .optional(),
     description: z.string(),
     featured_image: z.string(),
     hero_image: z.string().optional(),

@@ -29,6 +29,7 @@ const cities = page.cities
   )
   .join("");
 const blog = ["writing", "lists"].includes(section);
+const publication = page.original_publication;
 const location = page.location;
 // These two original lists contain nested text sections with their own padding.
 const nested =
@@ -71,7 +72,17 @@ const components = { Photos, Figure, Caption };
     ) : (
       <>
         <section class="text">
-          {blog && <h5 class="timestamp">Published on {date(page.date)}.</h5>}
+          {blog && <h5 class="timestamp">
+            {publication ? (
+              <>
+                Originally published by {publication.authors} on
+                {date(page.date)} on{" "}
+                <a href={publication.url}>{publication.name}</a>.
+              </>
+            ) : (
+              <>Published on {date(page.date)}.</>
+            )}
+          </h5>}
           {section === "projects" && <h3 class="timestamp">
             Published on {date(page.date)}.
           </h3>}
