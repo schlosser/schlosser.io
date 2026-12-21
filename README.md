@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-The first run generates four sizes for each original. Allow several minutes and about 2 GiB for the cache. Later runs reuse current files. Development watches content, components, styles and data. Restart after adding or replacing image files to refresh the cache and dimensions.
+The first run generates four sizes for each original. Allow several minutes and about 2 GiB for the cache. Later runs reuse current files. Development watches content, components, styles and data. Restart after manually adding or replacing image files to refresh the cache and dimensions. The travel editor refreshes new images on Apply.
 
 - `npm run lint` checks JavaScript, TypeScript, Astro and MDX.
 - `npm run lint:fix` applies ESLint fixes, including two-space indentation inside `<Photos>`. VS Code also runs ESLint fixes on explicit MDX saves.
@@ -22,6 +22,30 @@ The first run generates four sizes for each original. Allow several minutes and 
 - `npm run preview` serves that build locally.
 
 Niteshift installs the recommended VS Code extensions and selects Niteshift Nite with chat-style YAML colors (Ayu Mirage Unbordered is also installed) for this workspace. If the editor was already open, run **Developer: Reload Window**. Local VS Code users can install the workspace recommendations without changing their theme.
+
+## Travel editor
+
+Start with `npm run dev`. Browse any collection, choose **New post** or **Drafts** in the bottom toolbar, or choose **Edit this post** on a travel article. You can also visit `/__editor/`. Only travel MDX is editable.
+
+The editor trusts a same-origin browser on the local loopback interface. Keep the dev server on a trusted machine. The Niteshift preview also requires a private access code. In that task's terminal run `cat /data/schlosser-travel/access` and paste the result into **Unlock drafts**. Keep the code out of chat and Git. A tab's session lasts 12 hours and expires when the dev server restarts. To rotate access, remove just the access file and restart the service. Other remote origins are denied.
+
+### Write a trip
+
+1. **Details** sets the slug, trip period or dates, publication date, cities, description, optional excerpt and redirects. New photos go in one flat folder, initially `travel/<slug>`. Published slugs and image roots stay fixed. The featured photo supplies the card and default hero. Choose a separate hero for a different crop.
+2. **Photos** accepts JPEG and still PNG files up to 40 MiB and 64 megapixels each. Sort immediately while three files upload at a time. Capture time takes precedence, then filename. Click to select, Shift-click for a range, then drag or use **Move to** and the arrow buttons. Group names, trip cities and story headings are independent. Use the organizer's undo and redo buttons for grouping, ordering and naming. **On site** shows existing photos under their original paths.
+3. **Review names** lets you type names, lock exceptions, or number the batch by city. **Accept** updates private references. With no selection the review covers all new uploads. To opt into **Suggest names**, set `GEMINI_API_KEY` in the local server environment before starting dev. The Niteshift web service reads the same key from the repository secret store. After you group photos and confirm, the server sends Google Gemini 3.1 Flash-Lite a prompt and a metadata-stripped JPEG of at most 384 pixels per side for each eligible unlocked photo. The request omits filenames, cities and originals. Suggestions are cached by photo, prompt and model. API charges may apply. Use the retry button or continue manually if the provider fails.
+4. **Write** supports paragraphs, headings, subtitles, bold, italic and links. Use **Photos** in the formatting bar to open the tray. Drag photos or a group into the story, or insert a selection as singles, pairs or triples with an optional heading. Drop on the left or right of a photo to join a row, or near its top or bottom edge to start a row. Rows hold up to three photos. Click a photo to edit alt text, choose a cover, move, split or join rows, change widths, place selected photos, or split and merge groups. Adjacent photo groups share a full-width section and each keeps its own caption. Enter in a caption starts another paragraph and separates the surrounding groups. The compact photo toolbar puts split, merge, removal and cover options under **Actions**. Choose **Alt text** to open the description field. Undo and redo in this bar affect the story.
+5. **Preview** renders the saved draft at desktop or phone width using the site's article styles and Markdown transforms. **Apply to site** lists validation problems or the exact new public files. Confirm to prepare the referenced images, refresh their variants and dimensions, write `src/content/travel/<slug>.mdx` and open the real Astro article. Review the Git diff, viewer links, Shuffle and RSS before committing. Applying edits the working tree only. Everything under `_img` ships publicly, including the full-resolution copies. New copies are auto-oriented and stripped of metadata. Uploaded originals, unused photos and draft revisions stay private. Removing an already published photo from a story does not delete the file.
+
+### Saving and recovery
+
+Wait for **Saved** before closing the tab. Reopen from **Drafts** on the same machine or task. For an interrupted upload, choose the original files again. The editor detects duplicate content. On a failed save, correct the reported issue and retry. If two tabs conflict, copy out unsaved text before reopening the latest revision. If the site source changed, start a fresh copy from the title menu to keep the old draft for comparison. The menu can also restore the previous save within the same site revision. To permanently delete a private draft and all of its uploads and revisions, use **Delete** in Drafts or **Delete draft** in the title menu and confirm. Published posts and public image files stay intact. Unsupported markup appears read-only. The editor never evaluates arbitrary MDX.
+
+Private files live under `/data/schlosser-travel` on Niteshift or `$XDG_DATA_HOME/schlosser-travel` locally (default `~/.local/share/schlosser-travel`). For manual recovery, stop dev and back up the whole draft directory named by the ID in `?draft=`. Its `CURRENT` file names the revision containing `draft.mdx` and `tray.json`. The sidecar's `previous` names the preceding revision. Originals are stored beside the revisions under their SHA-256 hashes. Keep MDX and sidecar together when restoring a revision. Keep backups outside the checkout. Draft history and originals are retained until you delete the draft.
+
+### Production boundary
+
+Only the dev command selects `tools/editor/dev.mjs`. It extends the normal Astro config and adds the toolbar and protected middleware. The editor app bundles on first request. The default build and page layouts have no editor dependency. Run `npm test` for schema round trips, edits, safety, persistence and provider fixtures. Run `npm run build` and `npm run check:dist` to scan the output. CI also moves the editor away before its direct Astro build and checks the final artifact after linking the photo library.
 
 ## Deployment
 

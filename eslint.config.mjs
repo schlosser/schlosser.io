@@ -23,6 +23,15 @@ export default defineConfig(
     languageOptions: { globals: globals.node },
   },
   { files: ["**/*.ts"], extends: [ts.configs.recommended] },
+  {
+    files: ["tools/editor/*.{js,jsx}"],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      globals: globals.browser,
+      parser: ts.parser,
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+  },
   astro.configs.recommended,
   {
     files: ["scripts/migration/browser.mjs"],

@@ -22,7 +22,8 @@ export function figure({
   id = anchor(src),
   class: style = "with-viewer",
 }) {
-  ratios ??= json("generated/ratios");
+  if (!ratios || (import.meta.env?.DEV && src && !Object.hasOwn(ratios, src)))
+    ratios = json("generated/ratios");
   if (src && !Object.hasOwn(ratios, src))
     throw new Error("Missing image: " + src);
   const fallback = posix
