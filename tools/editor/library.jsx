@@ -18,15 +18,21 @@ import {
 } from "lucide-react";
 import { unsorted, api, order } from "./session.js";
 import { drag, data, transfer, insert } from "./story.js";
-import { propose, kebab } from "./names.mjs";
+import { propose, kebab, reviewItems } from "./names.mjs";
 
 function Names({ d, close }) {
-  const [items, setItems] = useState(() =>
-    (d.selection.length ? d.selection : d.ordered)
-      .filter((i) => !i.published)
-      .map((i) => ({ ...i })),
+  const [edits, setEdits] = useState(
+    () =>
+      new Map(
+        (d.selection.length ? d.selection : d.ordered).map((i) => [i.id, {}]),
+      ),
   );
-  const [busy, setBusy] = useState(false);
+  const items = reviewItems(d.ordered, edits);
+  const grouped = items.filter((i) => !i.locked && i.group !== unsorted);
+  const waiting = grouped.some((i) => !i.hash && !i.error);
+  const [progress, setProgress] = useState("");
+  const stop = useRef(false);
+  const busy = !!progress;
   const [message, setMessage] = useState("");
   const [vision, setVision] = useState(sessionStorage.vision === "true");
   useEffect(() => {
@@ -35,8 +41,9 @@ function Names({ d, close }) {
       .catch((e) => setMessage(e.message));
   }, []);
   function edit(item, patch) {
-    Object.assign(item, patch);
-    setItems([...items]);
+    setEdits((previous) =>
+      new Map(previous).set(item.id, { ...previous.get(item.id), ...patch }),
+    );
   }
   const used = () =>
     new Set(
@@ -49,18 +56,21 @@ function Names({ d, close }) {
     );
   function number() {
     const taken = used(),
+      numbered = new Map(edits),
       counts = new Map();
     for (const i of items)
       if (!i.locked) {
         const index = (counts.get(i.group) || 0) + 1;
         counts.set(i.group, index);
-        i.name = propose(
+        const name = propose(
           i.group === unsorted ? "photo" : i.group,
           String(index).padStart(2, "0"),
           taken,
         );
+        numbered.set(i.id, { name, locked: false });
       }
-    setItems([...items]);
+    setEdits(numbered);
+    setMessage("");
   }
   async function suggest(batch) {
     const queue = batch.filter(
@@ -76,10 +86,16 @@ function Names({ d, close }) {
     )
       return;
     setMessage("");
-    setBusy(true);
+    stop.current = false;
     const taken = used();
-    for (const item of items) if (!queue.includes(item)) taken.add(item.name);
-    for (const i of queue) {
+    const queued = new Set(queue.map((i) => i.id));
+    for (const item of items) if (!queued.has(item.id)) taken.add(item.name);
+    for (const [index, i] of queue.entries()) {
+      if (stop.current) {
+        setMessage("Stopped. You can keep the suggestions so far.");
+        break;
+      }
+      setProgress(`Describing photo ${index + 1} of ${queue.length}…`);
       edit(i, { status: "Describing…" });
       try {
         const { subject } = await api("suggest", {
@@ -90,10 +106,13 @@ function Names({ d, close }) {
         edit(i, { name: propose(i.group, subject, taken), status: null });
       } catch (e) {
         edit(i, { status: e.message });
+        setMessage(
+          `Stopped at photo ${index + 1} of ${queue.length}. Retry this photo or the batch. Completed suggestions are cached.`,
+        );
         break;
       }
     }
-    setBusy(false);
+    setProgress("");
   }
   function accept() {
     const taken = used();
@@ -113,12 +132,11 @@ function Names({ d, close }) {
     if (new Set(names).size !== names.length)
       return setMessage("Choose a unique name for each locked photo.");
     d.remember();
-    items.forEach(({ id, name, locked }) =>
-      Object.assign(
-        d.tray.items.find((i) => i.id === id),
-        { name, locked },
-      ),
-    );
+    for (const item of d.tray.items) {
+      const edited = items.find((i) => i.id === item.id);
+      if (edited)
+        Object.assign(item, { name: edited.name, locked: edited.locked });
+    }
     d.change();
     close();
   }
@@ -132,20 +150,54 @@ function Names({ d, close }) {
           </button>
         </div>
         <p>Only new uploads can be renamed. Lock any names you want to keep.</p>
-        <div className="actions">
-          <button disabled={busy} onClick={number}>
-            Number by city
-          </button>
-          <button disabled={!vision || busy} onClick={() => suggest(items)}>
-            Suggest names
-          </button>
-        </div>
-        {!vision && (
+        {busy ? (
+          <div className="line">
+            <span role="status">{progress}</span>
+            <button
+              disabled={stop.current}
+              onClick={() => {
+                stop.current = true;
+                setProgress("Finishing the current photo…");
+              }}
+            >
+              Stop
+            </button>
+          </div>
+        ) : (
+          <div className="actions">
+            <button disabled={!items.length} onClick={number}>
+              Number by city
+            </button>
+            <button
+              disabled={!vision || waiting || !grouped.some((i) => i.hash)}
+              onClick={() => suggest(items)}
+            >
+              Suggest names
+            </button>
+          </div>
+        )}
+        {!items.length ? (
+          <small>
+            No new photos left in this selection. Duplicates are skipped.
+          </small>
+        ) : !vision ? (
           <small>
             Set GEMINI_API_KEY and restart dev to enable optional Gemini
             suggestions.
           </small>
-        )}
+        ) : waiting ? (
+          <small role="status">
+            Waiting for grouped photos to finish uploading…
+          </small>
+        ) : !grouped.length ? (
+          <small>
+            Move photos into a group and unlock the ones you want to name.
+          </small>
+        ) : grouped.some((i) => !i.hash) ? (
+          <small>
+            Incomplete uploads will be skipped. Retry them in Photos.
+          </small>
+        ) : null}
         {message && <p role="alert">{message}</p>}
         <div className="names">
           {items.map((i) => (
@@ -175,7 +227,7 @@ function Names({ d, close }) {
               {vision && (
                 <button
                   title="Retry suggestion"
-                  disabled={busy || i.locked}
+                  disabled={busy || i.locked || !i.hash || i.group === unsorted}
                   onClick={() => suggest([i])}
                 >
                   <RefreshCw />

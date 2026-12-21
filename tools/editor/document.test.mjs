@@ -19,13 +19,27 @@ for (const name of readdirSync("src/content/travel").filter((s) =>
         doc = wire(base.doc);
       assert.equal(write(base, base.meta, doc), source);
       const p = doc.content.find((n) => n.type === "paragraph");
-      const original = base.blocks.get(p.attrs.key);
-      p.content = [{ type: "text", text: "A detour to the river." }];
+      const content = [{ type: "text", text: "A detour to the river." }];
+      if (p) p.content = content;
+      else
+        doc.content.push({ type: "paragraph", attrs: { key: null }, content });
       const edited = write(base, base.meta, doc);
-      assert.equal(
-        edited,
-        base.header + base.body.replace(original.raw, "A detour to the river."),
-      );
+      if (p) {
+        const { node } = base.blocks.get(p.attrs.key);
+        assert.equal(
+          edited,
+          base.header +
+            base.body.slice(0, node.position.start.offset) +
+            content[0].text +
+            base.body.slice(node.position.end.offset),
+        );
+      } else {
+        // A photo essay can have no prose until the first paragraph is added.
+        assert.equal(
+          edited.trimEnd(),
+          source.trimEnd() + "\n\n" + content[0].text,
+        );
+      }
       assert.deepEqual(compile(edited).photos, compile(source).photos);
     },
   );

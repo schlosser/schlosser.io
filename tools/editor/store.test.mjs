@@ -12,7 +12,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { workspace } from "./store.mjs";
 import { upload, suggest, publish } from "./images.mjs";
-import { propose } from "./names.mjs";
+import { propose, reviewItems } from "./names.mjs";
 
 function temp(t) {
   const path = mkdtempSync(join(tmpdir(), "travel-"));
@@ -71,6 +71,23 @@ test("never writes a traversal, published rename, stale source, or missing photo
   assert.equal(existsSync("_img/res/raw/travel/new/missing.jpg"), false);
 });
 test("private original, deduplication, metadata-free copies and opt-in provider contract", async (t) => {
+  const pending = [
+    { id: "a", name: "original" },
+    { id: "b" },
+    { id: "duplicate" },
+  ];
+  const edits = new Map(pending.map((item) => [item.id, {}]));
+  edits.set("a", { name: "custom", locked: true });
+  assert.equal(reviewItems(pending, edits)[1].hash, undefined);
+  const completed = [
+    { ...pending[1], hash: "uploaded" },
+    { ...pending[0], hash: "other" },
+    { id: "outside-selection" },
+  ];
+  assert.deepEqual(reviewItems(completed, edits), [
+    { id: "b", hash: "uploaded" },
+    { id: "a", name: "custom", hash: "other", locked: true },
+  ]);
   const dir = temp(t);
   const image = await sharp({
     create: { width: 900, height: 500, channels: 3, background: "gold" },

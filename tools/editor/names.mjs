@@ -29,3 +29,11 @@ export function propose(city, subject, used) {
   used.add(name);
   return name;
 }
+
+// Only the author's edits belong to the dialog. While it's open the tray
+// can finish uploads, remove duplicates and sort by capture time.
+export function reviewItems(ordered, edits) {
+  return ordered
+    .filter((item) => edits.has(item.id) && !item.published)
+    .map((item) => ({ ...item, ...edits.get(item.id) }));
+}
