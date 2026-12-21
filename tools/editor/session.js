@@ -288,11 +288,61 @@ export class Draft {
     if (this.undo.length > 80) this.undo.shift();
     this.redo = [];
   }
+  removeSelected() {
+    const used = this.used;
+    const selection = this.selection;
+    const removed = selection.filter(
+      (i) =>
+        !i.published &&
+        !this.progress.has(i.id) &&
+        !used.has(this.src(i)) &&
+        !used.has(this.src(i, true)),
+    );
+    if (removed.length !== selection.length) {
+      this.notice =
+        "Kept photos that are published, still uploading, or used in the story or cover.";
+      this.render();
+    }
+    if (!removed.length) return;
+    this.remember();
+    // Keep the originals in private history. Never remove public files or
+    // drop a live story reference as a side effect of a tray action.
+    this.undo.at(-1).removed = removed;
+    this.tray.items = this.tray.items.filter((item) => !removed.includes(item));
+    this.tray.selected = [];
+    this.change();
+  }
   history(reverse = false) {
-    const previous = (reverse ? this.redo : this.undo).pop();
-    if (!previous) return;
-    (reverse ? this.undo : this.redo).push(this.snapshot());
-    const items = this.tray.items;
+    const history = reverse ? this.redo : this.undo;
+    if (!history.length) return;
+    const { removed = [], ...previous } = history.at(-1);
+    const used = this.used;
+    if (
+      reverse &&
+      removed.some((i) => used.has(this.src(i)) || used.has(this.src(i, true)))
+    ) {
+      this.notice =
+        "Remove the photo from the story or cover before removing it from the tray.";
+      this.render();
+      return;
+    }
+    history.pop();
+    (reverse ? this.undo : this.redo).push({ ...this.snapshot(), removed });
+    const items = this.tray.items.filter((i) => !removed.includes(i));
+    if (!reverse) {
+      const taken = new Set(items.map((i) => i.name));
+      for (const item of removed) {
+        if (item.hash && items.some((i) => i.hash === item.hash)) continue;
+        if (taken.has(item.name)) {
+          previous.items.find((i) => i.id === item.id).name = propose(
+            "",
+            item.name,
+            taken,
+          );
+        }
+        items.push(item);
+      }
+    }
     const restored = previous.items.flatMap((saved) => {
       const item = items.find((i) => i.id === saved.id);
       return item ? [Object.assign(item, saved)] : [];
@@ -302,7 +352,13 @@ export class Draft {
         if (!previous.groups.includes(extra.group)) extra.group = unsorted;
         restored.push(extra);
       }
-    this.tray = { ...previous, items: restored };
+    this.tray = {
+      ...previous,
+      items: restored,
+      selected: previous.selected.filter((id) =>
+        restored.some((i) => i.id === id),
+      ),
+    };
     this.change();
   }
   select(item, shift) {

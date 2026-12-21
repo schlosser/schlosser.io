@@ -215,14 +215,22 @@ body {
   inset: auto;
   height: auto;
   background: white;
-  padding: 13px 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  row-gap: 0;
+  padding: 0;
   border-bottom: 1px solid var(--edge);
   justify-content: space-between;
   flex: none;
   z-index: 4;
   font-size: 14px;
 }
+.control-strip {
+  display: contents;
+}
 .top nav {
+  grid-column: 2;
+  grid-row: 1;
   background: #f2f3ee;
   border-radius: 11px;
   padding: 4px;
@@ -237,10 +245,19 @@ body {
   flex-wrap: nowrap;
   min-width: 0;
 }
-.save {
+.top .brand {
+  position: relative;
+  grid-column: 1;
+  grid-row: 1;
+  margin: 13px 0 13px 24px;
+}
+.top .save {
+  grid-column: 3;
+  grid-row: 1;
+  margin: 13px 24px 13px 0;
   justify-content: flex-end;
 }
-#studio .brand button:nth-child(2) {
+#studio .brand > button:nth-child(2) {
   font-size: 17px;
   justify-content: start;
   overflow: hidden;
@@ -268,9 +285,25 @@ body {
   border: 1px solid var(--edge);
 }
 .menu {
-  top: 60px;
-  left: 45px;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 36px;
   display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100vw - 54px);
+}
+#studio .top .menu button {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 9px 12px;
+  font-size: 14px;
+  gap: 10px;
+}
+.overflow-actions {
+  left: auto;
+  right: 0;
+  min-width: 158px;
 }
 .notice {
   bottom: 26px;
@@ -537,14 +570,19 @@ body {
   flex: 1;
 }
 .format {
+  position: relative;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  flex-wrap: nowrap;
   padding: 8px;
   justify-content: center;
-  border-bottom: 1px solid var(--edge);
+  border-top: 1px solid var(--edge);
   background: white;
   font-size: 14px;
   gap: 3px;
 }
 .canvas {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -622,7 +660,106 @@ body {
   width: 100%;
 }
 .story-photos {
+  position: relative;
   margin: 3rem 0;
+}
+.group-rail {
+  position: absolute;
+  right: calc(100% + 7px);
+  top: 0;
+  bottom: 0;
+  width: 34px;
+  z-index: 1;
+}
+#studio .story-photos .group-handle {
+  position: sticky;
+  top: 8px;
+  cursor: grab;
+  width: 100%;
+  height: 40px;
+  color: #7a8174;
+  padding: 0;
+  vertical-align: top;
+}
+#studio .story-photos .group-handle::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 21px;
+  background: radial-gradient(circle, currentColor 1.6px, transparent 1.9px) 0
+    0 / 7px 7px;
+}
+#studio .story-photos .group-handle:hover,
+#studio .story-photos .group-handle[aria-pressed] {
+  color: var(--green);
+  background: var(--tint);
+}
+#studio .story-photos .group-handle:active {
+  cursor: grabbing;
+}
+.story-photos:has(.group-rail.moving) {
+  opacity: 0.45;
+}
+.story-photos:has(.group-handle[aria-pressed]) {
+  outline: 2px solid #708561;
+  outline-offset: 5px;
+}
+.story-photos .image-set > div {
+  position: relative;
+}
+.group-drop,
+.story-photos figure[data-gap="right"]::after,
+.story-photos .image-set > div:has([data-gap="below"])::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  border-radius: 3px;
+  pointer-events: none;
+  height: 4px;
+  background: #3f6f31;
+  box-shadow: 0 0 0 3px #d9f3a9;
+}
+.story-photos figure[data-gap="right"]::after {
+  top: 0;
+  right: calc(-0.75rem - 2px);
+  width: 4px;
+  height: 100%;
+}
+.story-photos .image-set > div:has([data-gap="below"])::after {
+  inset: auto 0.75rem calc(-0.75rem - 2px);
+}
+#studio .story-photos figure[data-gap] {
+  outline: none;
+}
+#studio .story-photos figure[aria-pressed] {
+  outline: 3px solid var(--green);
+  outline-offset: 3px;
+}
+.photo-tools kbd {
+  padding: 0 5px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  font-size: 12px;
+}
+.photo-tools > span {
+  padding: 0 10px;
+}
+@media (max-width: 740px) {
+  .group-rail {
+    right: calc(100% + 2px);
+    width: 24px;
+  }
+  .canvas .content {
+    padding: 0 max(26px, 1.5rem);
+  }
+}
+@media (max-width: 640px) {
+  .story-photos figure[data-gap="right"]::after {
+    right: calc(-0.5rem - 2px);
+  }
+  .story-photos .image-set > div:has([data-gap="below"])::after {
+    bottom: calc(-0.5rem - 2px);
+  }
 }
 .story-photos figure {
   position: relative;
@@ -709,7 +846,7 @@ body {
   display: grid;
   place-items: center;
   z-index: 30;
-  padding: 20px;
+  padding: min(20px, 2.5vw);
 }
 .modal {
   background: white;
@@ -726,6 +863,29 @@ body {
   overflow: auto;
   min-height: 45px;
   margin: 18px 0;
+}
+.conflicts {
+  overflow: auto;
+  margin: 0 0 18px;
+  padding: 14px;
+  background: var(--paper);
+}
+.conflicts pre,
+pre.conflicts {
+  white-space: pre-wrap;
+  font: 13px/1.5 monospace;
+}
+.conflicts pre {
+  margin: 4px 0 12px;
+}
+.conflicts > div {
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--edge);
+}
+.conflicts summary {
+  cursor: pointer;
+  color: var(--green);
 }
 .name {
   padding: 10px 0;
@@ -752,18 +912,48 @@ body {
 }
 @media (max-width: 1050px) {
   .top {
-    flex-wrap: wrap;
-    padding: 8px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0;
+  }
+  .top .brand {
+    margin: 6px 0 6px 8px;
+  }
+  .top .save {
+    grid-column: 2;
+    margin: 6px 8px 6px 0;
+  }
+  .control-strip {
+    display: flex;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: center;
+    border-top: 1px solid var(--edge);
+    gap: 10px;
+    padding: 5px 8px;
   }
   .top nav {
-    order: 3;
-    width: 100%;
-    justify-content: center;
+    flex: none;
+    gap: 1px;
+    padding: 3px;
   }
-  .brand,
-  .save {
-    flex: auto;
-    max-width: 50%;
+  .top nav span,
+  .format > button span {
+    display: none;
+  }
+  #studio .top nav > button,
+  #studio .format > button {
+    width: 34px;
+    height: 34px;
+    flex: none;
+    padding: 0;
+  }
+  .format {
+    flex: 0 1 358px;
+    gap: 2px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
   }
   .details {
     padding: 24px;
@@ -779,7 +969,6 @@ body {
   }
   .top {
     font-size: 13px;
-    gap: 4px;
   }
   #studio .top button,
   #studio .format button {
@@ -795,9 +984,6 @@ body {
   .save {
     max-width: none;
     flex: none;
-  }
-  .top nav {
-    padding: 2px;
   }
   .library:not(.compact) {
     flex-direction: column;
@@ -842,10 +1028,6 @@ body {
   .compact .tiles {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .format {
-    gap: 0;
-    padding: 4px;
-  }
   .notice {
     width: 90%;
   }
@@ -854,9 +1036,6 @@ body {
   }
   .photo-tools .actions {
     gap: 0;
-  }
-  .canvas .content {
-    padding: 0 1.5rem;
   }
 }
 .brand span {
@@ -895,9 +1074,6 @@ body {
   max-width: none;
 }
 @media (max-width: 740px) {
-  #studio .format button {
-    padding: 5px;
-  }
   .hint {
     padding: 8px 12px;
   }

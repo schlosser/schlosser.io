@@ -1,28 +1,25 @@
-import { readFile, writeFile, mkdir, readdir, rm } from "node:fs/promises";
 import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  realpathSync,
-  lstatSync,
-  copyFileSync,
-  constants,
-} from "node:fs";
-import { dirname, resolve } from "node:path";
-import { homedir } from "node:os";
+  readFile,
+  writeFile,
+  mkdir,
+  readdir,
+  rm,
+  mkdtemp,
+} from "node:fs/promises";
+import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { homedir, tmpdir } from "node:os";
 import { stringify } from "yaml";
 import { check, read, write, compile, pathOK, split } from "./document.mjs";
-import {
-  digest,
-  hashOK,
-  atomic,
-  publish,
-  privateWrite,
-  recordFor,
-} from "./images.mjs";
+import { digest, hashOK, privateWrite, recordFor } from "./images.mjs";
 import { anchor } from "../../src/lib/anchor.mjs";
-import { variants, sizes } from "../../scripts/variants.mjs";
+import {
+  imagePlan,
+  installation,
+  mergeSources,
+  plain,
+  prepareImages,
+} from "./site.mjs";
 
 const text = (path) => readFileSync(path, "utf8");
 const json = (path) => JSON.parse(text(path));
@@ -44,12 +41,6 @@ const assets = "_img/res/";
 const ratios = "src/generated/ratios.json";
 const file = (slug) => content + slug + ".mdx";
 const rev = (path) => (existsSync(path) ? digest(text(path)) : null);
-const plain = (path) => {
-  let part = resolve(path);
-  while (!lstatSync(part, { throwIfNoEntry: false })) part = dirname(part);
-  check(realpathSync(part) === part, "Symbolic links are not allowed");
-};
-
 function mapImages(meta, doc, convert) {
   for (const key of ["featured_image", "hero_image"])
     if (meta[key]) meta[key] = convert(meta[key], true);
@@ -204,6 +195,17 @@ export function workspace(path = root()) {
       version = uuid(),
       dest = folder + "/" + version;
     await mkdir(dest, { mode: 0o700 });
+    // Keep one immutable merge base per site revision. Older drafts can
+    // recover this from their existing chain of saved MDX revisions.
+    if (
+      state.siteRevision &&
+      state.siteRevision !== old?.state.siteRevision &&
+      digest(source) === state.siteRevision
+    )
+      await privateWrite(
+        folder + "/site-" + state.siteRevision + ".mdx",
+        source,
+      );
     const side = JSON.stringify({
       ...state,
       updated: Date.now(),
@@ -340,16 +342,8 @@ export function workspace(path = root()) {
         "Published photo folders are fixed",
       );
     await validateTray(dir(id), tray, state.published);
-    for (const item of tray.items) {
-      const path = location(meta, item, true);
-      if (!state.published[item.id]) {
-        check(
-          !existsSync(assets + "raw/" + path),
-          "Already public. Rename " + item.name + " in Review names.",
-        );
-        delete item.published;
-      } else item.published = true;
-    }
+    // A public name collision affects Apply, never private autosave.
+    for (const item of tray.items) item.published = !!state.published[item.id];
     for (const [key, path] of Object.entries(state.published)) {
       const item = tray.items.find((i) => i.id === key);
       check(
@@ -384,6 +378,84 @@ export function workspace(path = root()) {
     await commit(input.id, source, state, old);
     return open(input);
   }
+  async function originalSite(id, old) {
+    const hash = old.state.siteRevision;
+    check(hashOK(hash));
+    const path = dir(id) + "/site-" + hash + ".mdx";
+    if (existsSync(path)) {
+      const saved = text(path);
+      if (digest(saved) === hash) return saved;
+    }
+    const seen = new Set();
+    let version = old;
+    while (version && !seen.has(version.version)) {
+      if (digest(version.source) === hash) return version.source;
+      seen.add(version.version);
+      version =
+        version.state.previous && (await load(id, version.state.previous));
+    }
+  }
+
+  async function sync(input) {
+    const { id, siteRevision, choice } = input;
+    const old = await current(input);
+    const { state } = old;
+    check(
+      slugOK(state.site) && state.site === state.slug && hashOK(siteRevision),
+    );
+    const path = file(state.site);
+    plain(path);
+    const latest = text(path);
+    check(
+      digest(latest) === siteRevision && siteRevision !== state.siteRevision,
+      "The post changed again. Close and review it again.",
+      409,
+    );
+    const currentRoot = split(old.source).meta.imageRoot;
+    check(
+      split(latest).meta.imageRoot === currentRoot,
+      "The site photo folder changed. Start a fresh copy from the title menu.",
+    );
+    let source = latest;
+    if (choice === "draft") source = old.source;
+    else if (
+      choice !== "site" &&
+      old.source !== latest &&
+      digest(old.source) !== state.siteRevision
+    ) {
+      const base = await originalSite(id, old);
+      if (!base)
+        return {
+          conflict:
+            "No common save found. Choose the draft or the current site version.",
+        };
+      const merged = await mergeSources(old.source, base, latest);
+      if (merged.conflict) return merged;
+      source = merged.source;
+    }
+    compile(source);
+    const site = initialTray(latest);
+    const paths = new Set(
+      state.tray.items.map((item) =>
+        location({ imageRoot: currentRoot }, item, true),
+      ),
+    );
+    for (const item of site.tray.items) {
+      if (paths.has(item.publicPath)) continue;
+      if (!state.tray.groups.includes(item.group))
+        state.tray.groups.push(item.group);
+      state.tray.items.push(item);
+      state.published[item.id] = item.publicPath;
+    }
+    await privateWrite(dir(id) + "/site-" + siteRevision + ".mdx", latest);
+    check(
+      rev(path) === siteRevision,
+      "The site changed. Review it again.",
+      409,
+    );
+    return commit(id, source, { ...state, siteRevision }, old);
+  }
+
   async function review(input) {
     const { source, state } = await current(input);
     const { meta, photos, tree } = compile(source);
@@ -414,12 +486,23 @@ export function workspace(path = root()) {
     require((meta.redirect_from ?? []).every((r) =>
       /^\/(?:[\w-]+\/)+$/.test(r),
     ), "Use redirect paths like /spain/.");
+    let siteChange = null;
     if (slugOK(state.slug)) {
       plain(file(state.slug));
-      require(rev(file(state.slug)) === state.siteRevision &&
-        !existsSync(
-          content + state.slug + ".md",
-        ), "The site source changed or this slug is taken.");
+      const actual = rev(file(state.slug));
+      if (state.site && actual && actual !== state.siteRevision) {
+        siteChange = actual;
+        errors.push("This post has newer edits on the site.");
+      } else if (state.site && !actual) {
+        errors.push(
+          "The post was removed from the site. Restore it before applying.",
+        );
+      } else
+        require(!actual ||
+          !!state.site, "This slug is taken. Choose a different slug.");
+      require(!existsSync(
+        content + state.slug + ".md",
+      ), "This slug is taken by a Markdown post.");
     }
     const redirects = meta.redirect_from ?? [];
     if (redirects.length) {
@@ -465,6 +548,15 @@ export function workspace(path = root()) {
     }
     const files = [],
       privateImages = {};
+    let publicReferences;
+    const onSite = (src) => {
+      if (!state.site || !slugOK(state.site) || !existsSync(file(state.site)))
+        return false;
+      publicReferences ??= new Set(
+        Object.values(initialTray(text(file(state.site))).published),
+      );
+      return publicReferences.has(src);
+    };
     for (const src of new Set(
       [
         meta.featured_image,
@@ -483,62 +575,71 @@ export function workspace(path = root()) {
       );
       if (item) {
         require(item.hash, "Finish uploading " + item.name);
-        require(!existsSync(target), "Already published. Rename " + item.name);
-        if (item.hash) privateImages[src] = item.hash;
-        files.push({ src, id: item.id });
+        if (!item.hash) continue;
+        privateImages[src] = item.hash;
+        const plan = await imagePlan(dir(input.id), item, src, () =>
+          onSite(src),
+        );
+        if (plan) files.push(plan);
+        else
+          errors.push(
+            "A different photo already uses " +
+              src +
+              ". Rename your upload in Review names.",
+          );
       } else require(existsSync(target), "Missing photo " + src);
     }
-    return { tree, meta, files, privateImages, errors, slug: state.slug };
+    return {
+      tree,
+      meta,
+      files,
+      privateImages,
+      errors,
+      slug: state.slug,
+      siteChange,
+    };
   }
   async function apply(input) {
     const { id } = input,
       old = await current(input);
     const { files, privateImages, errors, slug } = await review(input);
     check(!errors.length, errors.join(" "), 409);
-    const added = [],
-      staged = [];
-    const dimensions = json(ratios);
-    const queue = [...files];
-    let written = false;
-    async function worker() {
-      while (queue.length) {
-        const { src, id: item } = queue.shift();
-        const temp = dir(id) + "/" + uuid() + "." + src.split(".").pop();
-        staged.push(temp);
-        await publish(dir(id) + "/" + privateImages[src], temp);
-        const target = assets + "raw/" + src;
-        for (const size of ["raw", ...sizes]) {
-          const dest = assets + size + "/" + src;
-          plain(dest);
-          check(!existsSync(dest), "File already exists: " + src);
-        }
-        mkdirSync(dirname(target), { recursive: true });
-        copyFileSync(temp, target, constants.COPYFILE_EXCL);
-        added.push(src);
-        dimensions[src] = (await variants("_img/res", src)).ratio;
-        old.state.published[item] = src;
-        old.state.tray.items.find((i) => i.id === item).published = true;
-      }
-    }
-    try {
-      const results = await Promise.allSettled(
-        Array.from({ length: 3 }, worker),
-      );
-      const failure = results.find((r) => r.status === "rejected");
-      if (failure) throw failure.reason;
-      await current(input);
+    for (const photo of files)
+      if (photo.action === "strip")
+        check(
+          input.strip?.[photo.src] === photo.checksum,
+          "Review the public copies before removing metadata.",
+          409,
+        );
+    const temp = await mkdtemp(join(tmpdir(), "travel-publish-"));
+    const install = installation(temp);
+    const checkSource = () => {
+      plain(file(slug));
       check(
-        rev(file(slug)) === old.state.siteRevision,
+        rev(file(slug)) === old.state.siteRevision &&
+          !existsSync(content + slug + ".md"),
         "Site source changed during apply",
         409,
       );
-      if (files.length)
-        atomic(
+    };
+    try {
+      const updated = await prepareImages(temp, dir(id), files, privateImages);
+      await current(input);
+      checkSource();
+      install.images(files);
+      for (const { src, id: item } of files) {
+        old.state.published[item] = src;
+        old.state.tray.items.find((i) => i.id === item).published = true;
+      }
+      if (files.length) {
+        const dimensions = { ...json(ratios), ...updated };
+        install.text(
           ratios,
           JSON.stringify(dimensions, Object.keys(dimensions).sort()),
         );
-      atomic(file(slug), old.source);
-      written = true;
+        checkSource();
+      }
+      install.text(file(slug), old.source, !!old.state.site);
       await commit(
         id,
         old.source,
@@ -546,12 +647,11 @@ export function workspace(path = root()) {
         old,
       );
       return { url: "/travel/" + slug + "/" };
+    } catch (error) {
+      install.rollback();
+      throw error;
     } finally {
-      for (const tmp of staged) rmSync(tmp, { force: true });
-      if (!written)
-        for (const src of added)
-          for (const size of ["raw", ...sizes])
-            rmSync(assets + size + "/" + src, { force: true });
+      await rm(temp, { recursive: true, force: true });
     }
   }
   async function remove(input) {
@@ -589,6 +689,7 @@ export function workspace(path = root()) {
     save: serial(save),
     remove: serial(remove),
     review,
+    sync: serial(sync),
     apply: serial(apply),
     recover: serial(recover),
     load,

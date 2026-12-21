@@ -185,12 +185,20 @@ export function middleware(server, store = workspace()) {
         }
       }
       check(
-        ["list", "open", "save", "review", "recover", "remove"].includes(route),
+        [
+          "list",
+          "open",
+          "save",
+          "review",
+          "recover",
+          "remove",
+          "sync",
+        ].includes(route),
         "Not found",
         404,
       );
       check(
-        !applying || !["save", "recover", "remove"].includes(route),
+        !applying || !["save", "recover", "remove", "sync"].includes(route),
         "Applying. Retry in a moment.",
         409,
       );

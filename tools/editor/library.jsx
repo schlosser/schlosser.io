@@ -15,6 +15,7 @@ import {
   Images,
   X,
   RefreshCw,
+  Trash2,
 } from "lucide-react";
 import { unsorted, api, order } from "./session.js";
 import { drag, data, transfer, insert } from "./story.js";
@@ -361,7 +362,12 @@ export function Library({ d, compact, write }) {
     </>
   );
   return (
-    <div className={"library " + (compact ? "compact" : "")}>
+    <div
+      className={"library " + (compact ? "compact" : "")}
+      role="region"
+      aria-label="Photo tray"
+      tabIndex={-1}
+    >
       <aside>
         <div className="line">
           <h2>Photos</h2>
@@ -543,6 +549,21 @@ export function Library({ d, compact, write }) {
                   <X />
                   {ids.length} selected
                 </button>
+                {selection.some(
+                  (i) => !i.published && !isUsed(i) && !d.progress.has(i.id),
+                ) && (
+                  <button
+                    title="Remove unused uploads from tray"
+                    onClick={(e) => {
+                      e.currentTarget
+                        .closest(".library")
+                        .focus({ preventScroll: true });
+                      d.removeSelected();
+                    }}
+                  >
+                    <Trash2 />
+                  </button>
+                )}
                 <select
                   value=""
                   aria-label="Move to"

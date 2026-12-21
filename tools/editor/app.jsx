@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, useReducer } from "react";
+import {
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  useState,
+  useReducer,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowLeft,
@@ -23,10 +29,17 @@ import {
   ChevronDown,
   BookOpen,
   Settings2,
+  History,
+  FilePlus2,
+  Compass,
+  Files,
+  Scissors,
+  Ellipsis,
 } from "lucide-react";
 import { Draft, login, api } from "./session.js";
 import { Library } from "./library.jsx";
-import { start, photoAction, paragraph, place } from "./story.js";
+import { bindGroupDrop, clearFocus, nudgeGroup } from "./groups.js";
+import { start, photoAction, paragraph, place, neighbor } from "./story.js";
 import { Preview, timestamp } from "./preview.jsx";
 import { kebab } from "./names.mjs";
 
@@ -239,14 +252,49 @@ function Details({ d, photos }) {
   );
 }
 function PhotoTools({ d }) {
-  const { photo, node, r, c } = d.focused;
+  const { photo, node, r, c, kind, gap } = d.focused;
   const [alt, setAlt] = useState(false);
   const act = (a, v) => photoAction(d, a, v);
+  const close = (
+    <button
+      title="Close"
+      onClick={() => {
+        clearFocus(d);
+        d.render();
+      }}
+    >
+      <X />
+    </button>
+  );
+  if (kind === "group")
+    return (
+      <div className="photo-tools">
+        <span>Photo group</span>
+        <button title="Move group up" onClick={() => nudgeGroup(d, -1)}>
+          <ArrowUp />
+        </button>
+        <button title="Move group down" onClick={() => nudgeGroup(d, 1)}>
+          <ArrowDown />
+        </button>
+        {close}
+      </div>
+    );
+  if (gap)
+    return (
+      <div className="photo-tools">
+        <button onClick={() => act("split after")}>
+          <Scissors /> Split group here <kbd>Enter</kbd>
+        </button>
+        {close}
+      </div>
+    );
+  const before = !!neighbor(node.attrs.rows, r, c, -1);
+  const after = !!neighbor(node.attrs.rows, r, c, 1);
   function cover(key) {
     d.meta[key] = photo.src.startsWith("@")
       ? photo.src
       : d.meta.imageRoot + "/" + photo.src.replace(/^\.\//, "");
-    d.focused = null;
+    clearFocus(d);
     d.notice = key === "hero_image" ? "Hero updated" : "Featured image updated";
     d.change();
   }
@@ -282,6 +330,16 @@ function PhotoTools({ d }) {
         {button("Move right", "right", <ArrowRight />)}
         {button("Row up", "up", <ArrowUp />)}
         {button("Row down", "down", <ArrowDown />)}
+        {(before || after) && (
+          <button
+            title={
+              before ? "Split group before photo" : "Split group after photo"
+            }
+            onClick={() => act("split group")}
+          >
+            <Scissors />
+          </button>
+        )}
         <select
           aria-label="Row width"
           value={
@@ -327,7 +385,12 @@ function PhotoTools({ d }) {
           <optgroup label="Layout">
             <option value="split row">Split row</option>
             <option value="join">Join next row</option>
-            <option value="split group">Split group</option>
+            <option value="split group" disabled={!before && !after}>
+              Split group
+            </option>
+            {before && after && (
+              <option value="split after">Split after photo</option>
+            )}
             <option value="merge">Merge next group</option>
           </optgroup>
           <optgroup label="Cover">
@@ -337,20 +400,29 @@ function PhotoTools({ d }) {
           <option value="remove">Remove photo</option>
         </select>
       </div>
-      <button
-        title="Close"
-        onClick={() => {
-          d.focused = null;
-          d.render();
-        }}
-      >
-        <X />
-      </button>
+      {close}
     </div>
   );
 }
 function Format({ d, side, toggle }) {
   const ed = d.editor;
+  const bar = useRef();
+  const [slots, setSlots] = useState(10);
+  const [more, setMore] = useState(false);
+  useLayoutEffect(() => {
+    const size = () => {
+      // Narrow rows use 34 px icons with a 2 px gap. Reserve one slot
+      // for the menu only when the full set won't fit.
+      const available = Math.floor((bar.current.clientWidth + 2) / 36);
+      setSlots(Math.max(1, available));
+      setMore(false);
+    };
+    size();
+    const observer = new ResizeObserver(size);
+    observer.observe(bar.current);
+    return () => observer.disconnect();
+  }, []);
+  useDismiss(more, setMore, bar);
   function link() {
     const href = prompt(
       "Link address",
@@ -364,66 +436,130 @@ function Format({ d, side, toggle }) {
       d.render();
     }
   }
+  const actions = [
+    ["Toggle photo tray", PanelLeft, toggle, side, "Photos"],
+    ["Undo", Undo2, () => ed.commands.undo()],
+    ["Redo", Redo2, () => ed.commands.redo()],
+    [
+      "Bold",
+      Bold,
+      () => ed.chain().focus().toggleBold().run(),
+      ed?.isActive("bold"),
+    ],
+    [
+      "Italic",
+      Italic,
+      () => ed.chain().focus().toggleItalic().run(),
+      ed?.isActive("italic"),
+    ],
+    ["Link", Link, link, ed?.isActive("link")],
+    ["Paragraph", Pilcrow, () => ed.chain().focus().setParagraph().run()],
+    ...[2, 3].map((level) => [
+      level === 2 ? "Heading" : "Subtitle",
+      level === 2 ? Heading2 : Heading3,
+      () => ed.chain().focus().toggleHeading({ level }).run(),
+      ed?.isActive("heading", { level }),
+    ]),
+    ["Add text", Plus, () => paragraph(d), undefined, "Text"],
+  ];
+  function control([label, Icon, fn, pressed, text], menu = false) {
+    return (
+      <button
+        title={label}
+        aria-label={label}
+        aria-pressed={pressed}
+        className={pressed ? "on" : ""}
+        key={label}
+        onClick={() => {
+          setMore(false);
+          fn();
+        }}
+      >
+        <Icon />
+        {menu ? label : text && <span>{text}</span>}
+      </button>
+    );
+  }
+  const visible = slots >= actions.length ? actions.length : slots - 1;
   return (
-    <div className="format actions" onMouseDown={(e) => e.preventDefault()}>
-      <button
-        title="Toggle photo tray"
-        className={side ? "on" : ""}
-        onClick={toggle}
-      >
-        <PanelLeft />
-        Photos
-      </button>
-      <button title="Undo" onClick={() => ed.commands.undo()}>
-        <Undo2 />
-      </button>
-      <button title="Redo" onClick={() => ed.commands.redo()}>
-        <Redo2 />
-      </button>
-      <button
-        title="Paragraph"
-        onClick={() => ed.chain().focus().setParagraph().run()}
-      >
-        <Pilcrow />
-      </button>
-      {[2, 3].map((level) => (
+    <div
+      ref={bar}
+      className="format actions"
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      {actions.slice(0, visible).map((action) => control(action))}
+      {visible < actions.length && (
         <button
-          key={level}
-          className={ed?.isActive("heading", { level }) ? "on" : ""}
-          title={level === 2 ? "Heading" : "Subtitle"}
-          onClick={() => ed.chain().focus().toggleHeading({ level }).run()}
+          title="More formatting options"
+          aria-expanded={more}
+          onClick={() => setMore(!more)}
         >
-          {level === 2 ? <Heading2 /> : <Heading3 />}
+          <Ellipsis />
         </button>
-      ))}
-      <button
-        title="Bold"
-        className={ed?.isActive("bold") ? "on" : ""}
-        onClick={() => ed.chain().focus().toggleBold().run()}
-      >
-        <Bold />
-      </button>
-      <button
-        title="Italic"
-        className={ed?.isActive("italic") ? "on" : ""}
-        onClick={() => ed.chain().focus().toggleItalic().run()}
-      >
-        <Italic />
-      </button>
-      <button
-        title="Link"
-        className={ed?.isActive("link") ? "on" : ""}
-        onClick={link}
-      >
-        <Link />
-      </button>
-      <button onClick={() => paragraph(d)}>
-        <Plus />
-        Text
-      </button>
+      )}
+      {more && (
+        <div
+          className="menu overflow-actions"
+          role="group"
+          aria-label="More formatting options"
+        >
+          {actions.slice(visible).map((action) => control(action, true))}
+        </div>
+      )}
     </div>
   );
 }
+
+function useDismiss(open, setOpen, ref) {
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(e) {
+      if (
+        e.key === "Escape" ||
+        (e.type === "pointerdown" && !ref.current?.contains(e.target))
+      )
+        setOpen(false);
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("keydown", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("keydown", dismiss);
+    };
+  }, [open, ref, setOpen]);
+}
+
+function OverlappingEdits({ text }) {
+  // Bring each conflict into view even when it is deep in a long article.
+  // Keep the complete three-way comparison available for context.
+  const edits = Array.from(
+    text.matchAll(
+      /^<<<<<<< Draft\r?\n([\s\S]*?)^\|{7} Last applied\r?\n([\s\S]*?)^=======\r?\n([\s\S]*?)^>>>>>>> Site\r?$/gm,
+    ),
+  );
+  if (!edits.length) return <pre className="conflicts">{text}</pre>;
+  return (
+    <div className="conflicts">
+      {edits.map(([, draft, base, site], index) => (
+        <div key={index}>
+          <strong>Your draft</strong>
+          <pre>{draft || "Removed"}</pre>
+          <strong>On the site</strong>
+          <pre>{site || "Removed"}</pre>
+          <details>
+            <summary>Last applied</summary>
+            <pre>{base || "New addition"}</pre>
+          </details>
+        </div>
+      ))}
+      <details>
+        <summary>Full comparison</summary>
+        <pre>{text}</pre>
+      </details>
+    </div>
+  );
+}
+
 function Studio({ initial }) {
   const [, render] = useReducer((n) => n + 1, 0);
   const [d] = useState(() => new Draft(initial, render));
@@ -440,10 +576,54 @@ function Studio({ initial }) {
     [menu, setMenu] = useState(false),
     [modal, setModal] = useState(null),
     [busy, setBusy] = useState(false);
+  const brand = useRef();
+  useDismiss(menu, setMenu, brand);
+  useEffect(() => {
+    function shortcut(e) {
+      if (
+        e.altKey ||
+        e.isComposing ||
+        e.target.closest("input, textarea") ||
+        document.querySelector("#studio .overlay, #studio dialog[open]")
+      )
+        return;
+      const library = e.target.closest(".library");
+      const tray = tab === "Photos" || library;
+      if (
+        tray &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.target.closest("select") &&
+        ["Backspace", "Delete"].includes(e.key) &&
+        d.selection.length
+      ) {
+        e.preventDefault();
+        if (!e.repeat) {
+          // The selected tile is about to unmount. Keep undo in this tray.
+          library?.focus({ preventScroll: true });
+          d.removeSelected();
+        }
+        return;
+      }
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
+      if (!tray && tab !== "Write") return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (tray) {
+        if (e.shiftKey && d.redo.at(-1)?.removed?.length)
+          library?.focus({ preventScroll: true });
+        d.history(e.shiftKey);
+      } else if (e.shiftKey) d.editor.commands.redo();
+      else d.editor.commands.undo();
+    }
+    window.addEventListener("keydown", shortcut, true);
+    return () => window.removeEventListener("keydown", shortcut, true);
+  }, [tab, d]);
   const mount = useRef(),
     canvas = useRef();
   useEffect(() => {
     const editor = start(d, mount.current);
+    const unbind = bindGroupDrop(d, canvas.current);
     d.render();
     const protect = (e) => {
       if (d.dirty || d.saving || d.active) {
@@ -465,6 +645,7 @@ function Studio({ initial }) {
             pos * (canvas.current.scrollHeight - canvas.current.clientHeight)),
       );
     return () => {
+      unbind();
       editor.destroy();
       window.removeEventListener("beforeunload", protect);
       document.removeEventListener("visibilitychange", hidden);
@@ -487,6 +668,20 @@ function Studio({ initial }) {
     run(async () =>
       setModal({ mode, review: await api("review", d.identity) }),
     );
+  function updateFromSite(choice) {
+    run(async () => {
+      const result = await api("sync", {
+        ...d.identity,
+        siteRevision: modal.review.siteChange,
+        choice,
+      });
+      if (result.conflict) {
+        setModal({ ...modal, conflict: result.conflict });
+        return;
+      }
+      location.replace("?draft=" + d.id + "&updated=1");
+    });
+  }
   const close = () => setModal(null);
   function write() {
     setTab("Write");
@@ -518,82 +713,98 @@ function Studio({ initial }) {
       }}
     >
       <header className="top">
-        <div className="actions brand">
+        <div ref={brand} className="actions brand">
           <button title="Drafts" onClick={() => navigate(base)}>
             <ArrowLeft />
           </button>
-          <button onClick={() => setMenu(!menu)}>
+          <button aria-expanded={menu} onClick={() => setMenu(!menu)}>
             <span>{m.title || "Untitled trip"}</span> <ChevronDown />
           </button>
-        </div>
-        {menu && (
-          <div className="menu">
-            {d.site && (
-              <button onClick={() => navigate("/travel/" + d.site + "/")}>
-                View site article
+          {menu && (
+            <div className="menu">
+              {d.site && (
+                <button onClick={() => navigate("/travel/" + d.site + "/")}>
+                  <BookOpen /> View site article
+                </button>
+              )}
+              {d.site && (
+                <button
+                  onClick={() =>
+                    run(async () => {
+                      const copy = await api("open", {
+                        slug: d.site,
+                        fresh: true,
+                      });
+                      location.href = "?draft=" + copy.id;
+                    })
+                  }
+                >
+                  <FilePlus2 /> Start fresh from site
+                </button>
+              )}
+              <button onClick={() => navigate("/travel/")}>
+                <Compass /> Browse site
               </button>
-            )}
-            {d.site && (
+              <button onClick={() => navigate(base)}>
+                <Files /> Drafts
+              </button>
               <button
-                onClick={() =>
-                  run(async () => {
-                    const copy = await api("open", {
-                      slug: d.site,
-                      fresh: true,
+                disabled={!d.previous}
+                onClick={() => {
+                  if (confirm("Restore the previous private revision?"))
+                    run(async () => {
+                      await api("recover", d.identity);
+                      location.reload();
                     });
-                    location.href = "?draft=" + copy.id;
-                  })
-                }
+                }}
               >
-                Start fresh from site
+                <History /> Restore previous save
               </button>
-            )}
-            <button onClick={() => navigate("/travel/")}>Browse site</button>
-            <button onClick={() => navigate(base)}>Drafts</button>
-            <button
-              disabled={!d.previous}
-              onClick={() => {
-                if (confirm("Restore the previous private revision?"))
+              <button
+                className="danger"
+                disabled={busy || !!d.active}
+                onClick={() => {
+                  if (!confirmDelete(m.title)) return;
+                  setModal({ mode: "delete" });
                   run(async () => {
-                    await api("recover", d.identity);
-                    location.reload();
-                  });
-              }}
-            >
-              Restore previous save
-            </button>
-            <button
-              className="danger"
-              disabled={busy || !!d.active}
-              onClick={() => {
-                if (!confirmDelete(m.title)) return;
-                setModal({ mode: "delete" });
-                run(async () => {
-                  await api("remove", { ...d.identity, confirm: true });
-                  location.replace(base);
-                }).finally(close);
-              }}
-            >
-              <Trash2 /> Delete draft
-            </button>
-          </div>
-        )}
-        <nav>
-          {[
-            ["Details", Settings2],
-            ["Photos", Images],
-            ["Write", BookOpen],
-          ].map(([name, Icon]) => (
-            <button
-              className={tab === name ? "on" : ""}
-              key={name}
-              onClick={() => setTab(name)}
-            >
-              <Icon />
-              {name}
-            </button>
-          ))}
-        </nav>
+                    await api("remove", { ...d.identity, confirm: true });
+                    location.replace(base);
+                  }).finally(close);
+                }}
+              >
+                <Trash2 /> Delete draft
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="control-strip">
+          <nav aria-label="Editor views">
+            {[
+              ["Details", Settings2],
+              ["Photos", Images],
+              ["Write", BookOpen],
+            ].map(([name, Icon]) => (
+              <button
+                className={tab === name ? "on" : ""}
+                key={name}
+                title={name}
+                aria-label={name}
+                aria-pressed={tab === name}
+                onClick={() => {
+                  clearFocus(d);
+                  setTab(name);
+                  d.render();
+                }}
+              >
+                <Icon />
+                <span>{name}</span>
+              </button>
+            ))}
+          </nav>
+          {tab === "Write" && (
+            <Format d={d} side={side} toggle={() => setSide(!side)} />
+          )}
+        </div>
         <div className="actions save" aria-live="polite">
           <button
             className={d.error ? "failed" : ""}
@@ -654,13 +865,12 @@ function Studio({ initial }) {
       <div className="writing" hidden={tab !== "Write"}>
         {side && <Library compact d={d} write={write} />}
         <div className="paper">
-          <Format d={d} side={side} toggle={() => setSide(!side)} />
           <div
             className="canvas"
             ref={canvas}
             onClick={(e) => {
-              if (!e.target.closest("figure") && d.focused) {
-                d.focused = null;
+              if (!e.target.closest("figure, .group-handle") && d.focused) {
+                clearFocus(d);
                 d.render();
               }
             }}
@@ -683,7 +893,14 @@ function Studio({ initial }) {
             </div>
           </div>
         </div>
-        {d.focused && <PhotoTools d={d} />}
+        {d.focused && (
+          <PhotoTools
+            key={[d.focused.pos, d.focused.r, d.focused.c, d.focused.gap].join(
+              "-",
+            )}
+            d={d}
+          />
+        )}
       </div>
       {modal?.mode === "delete" && (
         <div className="overlay">
@@ -697,14 +914,54 @@ function Studio({ initial }) {
       )}
       {modal?.mode === "apply" && (
         <div className="overlay">
-          <div className="modal" role="dialog">
+          <div className="modal" role="dialog" aria-label="Apply to site">
             <div className="line">
               <h2>Apply to site</h2>
-              <button disabled={busy} onClick={close}>
+              <button aria-label="Close" disabled={busy} onClick={close}>
                 <X />
               </button>
             </div>
-            {modal.review.errors.length ? (
+            {modal.review.siteChange ? (
+              modal.conflict ? (
+                <>
+                  <p>
+                    These edits overlap. Choose which complete version to keep
+                    in your draft. Both stay in private history. The site
+                    changes only when you confirm Apply.
+                  </p>
+                  <OverlappingEdits text={modal.conflict} />
+                  <div className="actions">
+                    <button
+                      disabled={busy}
+                      onClick={() => updateFromSite("site")}
+                    >
+                      Use site version
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={() => updateFromSite("draft")}
+                    >
+                      Keep my draft
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p>
+                    This post changed on the site. Bring those changes into your
+                    draft and keep your photo organization. If edits overlap,
+                    you’ll get to choose which version to keep.
+                  </p>
+                  <button
+                    className="primary"
+                    disabled={busy}
+                    onClick={() => updateFromSite("merge")}
+                  >
+                    {busy ? "Checking edits…" : "Update draft from site"}
+                  </button>
+                </>
+              )
+            ) : modal.review.errors.length ? (
               <>
                 <p>Resolve these issues first.</p>
                 {modal.review.errors.map((err, i) => (
@@ -719,12 +976,22 @@ function Studio({ initial }) {
                 </p>
                 <strong>src/content/travel/{d.slug}.mdx</strong>
                 <p>
-                  {modal.review.files.length} new public photos with metadata
-                  stripped. Originals stay private.
+                  {modal.review.files.length
+                    ? "New photos are stripped of metadata. Your private uploads stay in the draft."
+                    : "No new public photos."}
                 </p>
                 <div className="names">
                   {modal.review.files.map((f) => (
-                    <div key={f.id}>{f.src}</div>
+                    <div key={f.id}>
+                      {f.action === "strip" ? (
+                        <strong>Remove metadata from existing copy · </strong>
+                      ) : f.action === "reuse" ? (
+                        "Reuse · "
+                      ) : (
+                        "Add · "
+                      )}
+                      {f.src}
+                    </div>
                   ))}
                 </div>
                 <button
@@ -732,7 +999,24 @@ function Studio({ initial }) {
                   disabled={busy}
                   onClick={() =>
                     run(async () => {
-                      const { url } = await api("apply", d.identity);
+                      const strip = Object.fromEntries(
+                        modal.review.files
+                          .filter((file) => file.action === "strip")
+                          .map((file) => [file.src, file.checksum]),
+                      );
+                      const { url } = await api("apply", {
+                        ...d.identity,
+                        strip,
+                      });
+                      // Apply advances the saved revision. Back must reopen it
+                      // even if the browser restores this page from memory.
+                      window.addEventListener(
+                        "pageshow",
+                        (event) => {
+                          if (event.persisted) location.reload();
+                        },
+                        { once: true },
+                      );
                       location.href = url;
                     })
                   }
@@ -760,6 +1044,9 @@ function App() {
         id: params.get("draft"),
         slug: params.get("post"),
       });
+      if (params.has("updated"))
+        data.notice =
+          "Draft updated. Review your changes, then choose Apply to site.";
       history.replaceState(null, "", "?draft=" + data.id);
       document.title = (data.meta.title || "New trip") + " · Travel editor";
       setView(<Studio initial={data} />);

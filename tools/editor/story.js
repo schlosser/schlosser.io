@@ -1,3 +1,4 @@
+import { clearFocus, groupHandle, removeBlock, select } from "./groups.js";
 import { Fragment } from "@tiptap/pm/model";
 import { Editor, Node, Extension } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
@@ -74,7 +75,8 @@ function photos(draft) {
         grid.className = "image-set";
         contentDOM.dataset.placeholder = "Write a caption…";
         contentDOM.setAttribute("aria-label", "Caption");
-        dom.append(grid, contentDOM);
+        const rail = groupHandle(draft, getPos);
+        dom.append(rail, grid, contentDOM);
         node.attrs.rows.forEach((row, r) => {
           const line = document.createElement("div");
           line.className = widths(node.attrs)[r];
@@ -91,12 +93,11 @@ function photos(draft) {
               "Edit photo " + (photo.alt || photo.src.split("/").pop()),
             );
             tile.onclick = () => focusPhoto(draft, location());
-            tile.onkeydown = (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                tile.click();
-              }
-            };
+            tile.setAttribute(
+              "aria-keyshortcuts",
+              "ArrowLeft ArrowRight Delete Backspace",
+            );
+            tile.onkeydown = (e) => photoKey(draft, location(), e);
             tile.ondragstart = (e) => drag(e, { from: location() });
             const zone = (e) => {
               const rect = tile.getBoundingClientRect(),
@@ -149,24 +150,77 @@ function photos(draft) {
         return {
           dom,
           contentDOM,
-          stopEvent: (e) => grid.contains(e.target),
+          stopEvent: (e) => grid.contains(e.target) || rail.contains(e.target),
           ignoreMutation: (m) =>
-            m.type !== "selection" && grid.contains(m.target),
+            m.type !== "selection" &&
+            (grid.contains(m.target) || rail.contains(m.target)),
         };
       };
     },
   });
 }
 
-export function focusPhoto(draft, target) {
-  const node = draft.editor.state.doc.nodeAt(target.pos);
-  draft.focused = {
-    ...target,
-    photo: node.attrs.rows[target.r][target.c],
-    node,
-  };
-  draft.render();
+export function neighbor(rows, r, c, direction) {
+  if (rows[r][c + direction]) return { r, c: c + direction };
+  const next = rows[r + direction];
+  if (next) return { r: r + direction, c: direction > 0 ? 0 : next.length - 1 };
 }
+
+function focusPhoto(draft, target, split = false) {
+  const { pos, r, c } = target;
+  const { view } = draft.editor;
+  const node = view.state.doc.nodeAt(pos);
+  const element = view.nodeDOM(pos).querySelector(".image-set").children[r]
+    .children[c];
+  const gap =
+    split && (c + 1 === node.attrs.rows[r].length ? "below" : "right");
+  select(draft, {
+    pos,
+    r,
+    c,
+    node,
+    photo: node.attrs.rows[r][c],
+    element,
+    gap,
+  });
+  if (
+    element.getBoundingClientRect().bottom < 0 ||
+    element.getBoundingClientRect().top > window.innerHeight
+  )
+    element.scrollIntoView({ block: "nearest" });
+}
+
+function photoKey(draft, target, event) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing)
+    return;
+  const { pos, r, c } = target;
+  const current =
+    draft.focused?.element === event.currentTarget ? draft.focused : null;
+  const rows = draft.editor.state.doc.nodeAt(pos).attrs.rows;
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    const right = event.key === "ArrowRight";
+    const adjacent = neighbor(rows, r, c, right ? 1 : -1);
+    if (right && adjacent)
+      focusPhoto(
+        draft,
+        current?.gap ? { pos, ...adjacent } : target,
+        !current?.gap,
+      );
+    if (!right && current?.gap) focusPhoto(draft, target);
+    else if (!right && adjacent) focusPhoto(draft, { pos, ...adjacent }, true);
+  } else if (event.key === "Enter" || event.key === " ") {
+    if (current?.gap && !event.repeat) photoAction(draft, "split after");
+    else if (!current) focusPhoto(draft, target);
+  } else if (event.key === "Escape") {
+    clearFocus(draft);
+    draft.render();
+  } else if (event.key === "Delete" || event.key === "Backspace") {
+    if (current && !current.gap && !event.repeat) photoAction(draft, "remove");
+  } else return;
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 function group(node) {
   const { rows, sizes } = node.attrs;
   return {
@@ -188,11 +242,11 @@ function remove(g, r, c) {
   return photo;
 }
 function replace(tr, pos, node, g) {
-  if (!g.rows.length) tr.delete(pos, pos + node.nodeSize);
+  if (!g.rows.length) removeBlock(tr, pos, node);
   else tr.setNodeMarkup(pos, undefined, attrs(g));
 }
 function finish(draft, tr) {
-  draft.focused = null;
+  clearFocus(draft);
   draft.editor.view.dispatch(tr);
   draft.render();
 }
@@ -272,11 +326,11 @@ export function photoAction(draft, action, value) {
     return warn(draft, "Select the photo again.");
   const g = group(node),
     row = g.rows[r];
-  const positions = [];
-  state.doc.descendants((n, p) => {
-    if (n.type.name === "photos") positions.push(p);
-  });
   if (action === "merge") {
+    const positions = [];
+    state.doc.descendants((n, p) => {
+      if (n.type.name === "photos") positions.push(p);
+    });
     const nextPos = positions[positions.indexOf(pos) + 1];
     if (nextPos == null) return warn(draft, "No following photo group.");
     const next = state.doc.nodeAt(nextPos);
@@ -306,29 +360,40 @@ export function photoAction(draft, action, value) {
     if (g.widths || next.attrs.sizes)
       g.widths = [...widths(node.attrs), ...widths(next.attrs)];
     g.rows.push(...next.attrs.rows);
-    tr.delete(nextPos, nextPos + next.nodeSize);
+    removeBlock(tr, nextPos, next);
     tr.replaceWith(
       pos,
       pos + node.nodeSize,
       node.type.create(attrs(g), caption),
     );
-  } else if (action === "split group") {
-    if (!r) return warn(draft, "Choose a photo in the second or later row.");
-    const rows = g.rows.splice(r),
-      sizes = g.widths?.splice(r).join(" ") ?? null;
+  } else if (
+    action === "split group" ||
+    action === "split after" ||
+    action === "split before"
+  ) {
+    // Keep the original rich caption, ID and source range on the first
+    // group. An explicit gap can split between rows or inside one row.
+    const after =
+      action === "split after" || (action === "split group" && !r && !c);
+    if (!neighbor(g.rows, r, c, after ? 1 : -1)) return;
+    const column = c + Number(after);
+    const index = column ? r + 1 : r;
+    const rows = g.rows.splice(index);
+    const nextWidths = g.widths?.splice(index);
+    if (column && column < row.length) {
+      const tail = row.splice(column);
+      rows.unshift(tail);
+      if (g.widths) {
+        g.widths[r] = width(row);
+        nextWidths.unshift(width(tail));
+      }
+    }
+    const sizes = nextWidths?.join(" ") ?? null;
     tr.insert(pos + node.nodeSize, node.type.create({ rows, sizes }));
     replace(tr, pos, node, g);
   } else {
     if (action === "alt") row[c] = { ...row[c], alt: value };
-    if (action === "remove") {
-      if (
-        g.rows.flat().length === 1 &&
-        (node.content.size || g.photoId) &&
-        !confirm("Remove this group, including its caption and anchor?")
-      )
-        return;
-      remove(g, r, c);
-    }
+    if (action === "remove") remove(g, r, c);
     if (action === "left" || action === "right") {
       const index = c + (action === "left" ? -1 : 1);
       if (!row[index]) return warn(draft, "This is the edge of the row.");
@@ -469,7 +534,7 @@ export function start(draft, element) {
       },
     },
     onUpdate() {
-      draft.focused = null;
+      clearFocus(draft);
       draft.change();
     },
     onSelectionUpdate() {

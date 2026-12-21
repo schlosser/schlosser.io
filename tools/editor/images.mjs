@@ -64,13 +64,15 @@ export async function upload(dir, data) {
   return record;
 }
 
-export async function publish(input, path) {
+export function publicCopy(input, path) {
   // Sharp strips EXIF (including GPS), IPTC and XMP by default.
-  await sharp(input, options)
+  return sharp(input, options)
     .rotate()
     .jpeg({ quality: 94 })
-    .toFormat(path.endsWith(".png") ? "png" : "jpeg")
-    .toFile(path);
+    .toFormat(path.endsWith(".png") ? "png" : "jpeg");
+}
+export function publish(input, path) {
+  return publicCopy(input, path).toFile(path);
 }
 
 const model = "gemini-3.1-flash-lite";
