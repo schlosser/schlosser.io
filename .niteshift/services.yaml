@@ -5,3 +5,5 @@ services:
     environment:
       - name: __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS
         value: ".preview.niteshift.dev"
+      - name: GEMINI_API_KEY
+        secret: GEMINI_API_KEY
