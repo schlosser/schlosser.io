@@ -51,9 +51,9 @@ jobs:
             _img/res/400
             _img/res/800
             _img/res/1600
-          key: photos-ubuntu24-${{ hashFiles('scripts/assets.mjs') }}-${{ steps.originals.outputs.tree }}
+          key: photos-ubuntu24-${{ hashFiles('scripts/assets.mjs', 'scripts/variants.mjs') }}-${{ steps.originals.outputs.tree }}
           restore-keys: |
-            photos-ubuntu24-${{ hashFiles('scripts/assets.mjs') }}-
+            photos-ubuntu24-${{ hashFiles('scripts/assets.mjs', 'scripts/variants.mjs') }}-
 
       - run: npm test
         env:
@@ -64,10 +64,12 @@ jobs:
           # npm test already prepared the assets. Hard-link the photo library
           # into the output instead of making a second 6.7 GiB copy.
           unlink public/img
+          mv tools/editor "$RUNNER_TEMP/travel-editor"
           npm exec -- astro build
           cp -al _img dist/img
           test -s dist/index.html
           test -s dist/rss.xml
+          node "$RUNNER_TEMP/travel-editor/isolation.mjs"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

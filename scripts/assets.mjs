@@ -1,5 +1,4 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { sizes, variants } from "./variants.mjs";
 import {
   copyFileSync,
   mkdirSync,
@@ -10,14 +9,9 @@ import {
   writeFileSync,
   existsSync,
   symlinkSync,
-  renameSync,
 } from "node:fs";
-import { dirname } from "node:path";
-import sharp from "sharp";
 import { styles } from "./styles.mjs";
-const run = promisify(execFile);
 const root = "_img/res";
-const sizes = [20, 400, 800, 1600];
 const dimensions = {};
 const queue = readdirSync(root + "/raw", { recursive: true })
   .filter((name) => /\.(jpe?g|gif|png)$/i.test(name))
@@ -61,34 +55,13 @@ if (current)
 async function worker() {
   while (queue.length) {
     const name = queue.pop();
-    const input = root + "/raw/" + name;
-    const { width, height } = await sharp(input).metadata();
-    dimensions[name] = Number((width / height).toFixed(3));
     const unchanged =
       current && current.has(name) && current.get(name) === previous.get(name);
-    const modified = current ? null : statSync(input).mtimeMs;
-    let resized = false;
-    for (const size of sizes) {
-      const output = root + "/" + size + "/" + name;
-      const cached = statSync(output, { throwIfNoEntry: false });
-      if (
-        cached?.size &&
-        (current ? unchanged : modified - cached.mtimeMs <= 1)
-      )
-        continue;
-      mkdirSync(dirname(output), { recursive: true });
-      const temp = dirname(output) + "/.tmp-" + name.split("/").pop();
-      // The original pipeline converted GIFs without resizing their frames.
-      const resize = /\.gif$/i.test(name) ? [] : ["-resize", "x" + size];
-      await run("gm", ["convert", input, ...resize, temp], {
-        env: { ...process.env, OMP_NUM_THREADS: "1" },
-      });
-      renameSync(temp, output);
-      generated++;
-      resized = true;
-    }
-    if (resized) rebuilt++;
-    if (current && resized && rebuilt % 200 === 0)
+    const result = await variants(root, name, !!current, unchanged);
+    dimensions[name] = result.ratio;
+    generated += result.generated;
+    if (result.generated) rebuilt++;
+    if (current && result.generated && rebuilt % 200 === 0)
       console.log(`Rebuilt ${rebuilt} images so far.`);
   }
 }
