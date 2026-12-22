@@ -1,10 +1,17 @@
 import { useRef, useState, useEffect } from "react";
 import {
+  ChevronDown,
+  ClockArrowUp,
+  Ellipsis,
+  ZoomIn,
+  ZoomOut,
+  FolderInput,
+  Image,
+  Tags,
+  Maximize2,
   Upload,
   ArrowUp,
   ArrowDown,
-  ArrowLeft,
-  ArrowRight,
   Undo2,
   Redo2,
   Plus,
@@ -17,11 +24,204 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
+import { useDismiss } from "./use-dismiss.js";
 import { unsorted, api, order } from "./session.js";
 import { drag, data, transfer, insert } from "./story.js";
 import { propose, kebab, reviewItems, suggestBatch } from "./names.mjs";
 
+// Change the column count by one so every zoom step changes the picture
+// size, even in the narrow Write tray. Keep the first visible row in view.
+function usePhotoZoom(review = false) {
+  const ref = useRef();
+  const [width, setWidth] = useState(0);
+  const [offset, setOffset] = useState(0);
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(entry.contentRect.width),
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  const base = review
+    ? width < 570
+      ? 1
+      : 2
+    : Math.max(2, Math.round(width / (width < 500 ? 130 : 170)));
+  const max = review
+    ? width < 800
+      ? 2
+      : 3
+    : Math.max(base + 1, Math.floor(width / 105));
+  const columns = Math.min(max, Math.max(1, base + offset));
+  function change(delta) {
+    const grid = ref.current;
+    const top = grid.getBoundingClientRect().top;
+    const first = Array.from(grid.children).find(
+      (child) => child.getBoundingClientRect().bottom > top + 20,
+    );
+    setOffset(columns + delta - base);
+    requestAnimationFrame(() => first?.scrollIntoView({ block: "start" }));
+  }
+  const buttons = (
+    <div className="zoom">
+      <button
+        title="Zoom out"
+        disabled={columns === max}
+        onClick={() => change(1)}
+      >
+        <ZoomOut />
+      </button>
+      <button
+        title="Zoom in"
+        disabled={columns === 1}
+        onClick={() => change(-1)}
+      >
+        <ZoomIn />
+      </button>
+    </div>
+  );
+  return {
+    buttons,
+    large: columns < base,
+    grid: { ref, style: { "--columns": columns } },
+  };
+}
+
+// Only request larger private previews when they come into view.
+function Photo({ d, item, large }) {
+  const ref = useRef();
+  useEffect(() => {
+    if (!large || !item.hash || d.large.has(item.id)) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        d.enlarge(item.id);
+        observer.disconnect();
+      }
+    });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [large, d, item.id, item.hash]);
+  return (
+    <img
+      ref={ref}
+      loading="lazy"
+      src={
+        large && item.publicPath
+          ? "/img/res/800/" + item.publicPath
+          : d.urls.get(item.id)
+      }
+      alt=""
+    />
+  );
+}
+
+function Inspect({ d, item, close }) {
+  const dialog = useRef();
+  useEffect(() => {
+    dialog.current.showModal();
+  }, []);
+  return (
+    <dialog
+      className="inspect"
+      ref={dialog}
+      aria-label={item.original}
+      onClose={close}
+      onClick={() => dialog.current.close()}
+    >
+      <Photo d={d} item={item} large />
+      <button title="Close photo">
+        <X />
+      </button>
+    </dialog>
+  );
+}
+
+function InsertPhotos({ d, write, selection, ids }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef();
+  useDismiss(open, setOpen, ref);
+  const sizes = ["Singles", "Pairs", "Triples"];
+  const { count = 2, heading = false } = d.insertOptions ?? {};
+  const group = selection[0]?.group;
+  const title =
+    group !== unsorted && selection.every((i) => i.group === group)
+      ? group
+      : "";
+  function add() {
+    const text = heading
+      ? title || prompt("Heading for these photos")?.trim()
+      : "";
+    if (heading && !text) return;
+    setOpen(false);
+    write();
+    insert(d, ids, count, text);
+  }
+  function options(name, labels, index, change) {
+    return (
+      <fieldset>
+        <legend>{name}</legend>
+        {labels.map((label, i) => (
+          <label key={label}>
+            <input
+              type="radio"
+              name={name}
+              checked={index === i}
+              onChange={() => {
+                d.insertOptions = { count, heading, ...change(i) };
+                d.render();
+              }}
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+    );
+  }
+  return (
+    <div ref={ref} className="insert">
+      <button
+        className="primary"
+        title={
+          "Insert in story · " +
+          sizes[count - 1] +
+          (heading ? " with heading" : " without heading")
+        }
+        onClick={add}
+      >
+        Insert
+      </button>
+      <button
+        className="primary"
+        title="Insert preferences"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <ChevronDown />
+      </button>
+      {open && (
+        <div className="menu">
+          {options("Photos per row", sizes, count - 1, (i) => ({
+            count: i + 1,
+          }))}
+          {options(
+            "Heading",
+            ["Without heading", "With heading"],
+            Number(heading),
+            (i) => ({ heading: Boolean(i) }),
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Names({ d, close }) {
+  const [inspecting, inspect] = useState(null);
+  const zoom = usePhotoZoom(true);
+  const dialog = useRef();
+  useEffect(() => {
+    dialog.current.showModal();
+  }, []);
   const [edits, setEdits] = useState(
     () =>
       new Map(
@@ -145,89 +345,88 @@ function Names({ d, close }) {
     close();
   }
   return (
-    <div className="overlay">
-      <div className="modal" role="dialog" aria-label="Review names">
+    <dialog
+      ref={dialog}
+      className="modal review"
+      aria-label="Review names"
+      onCancel={(e) => {
+        // A nested full-size preview handles Escape independently.
+        if (e.target === e.currentTarget) e.preventDefault();
+      }}
+    >
+      <div className="line">
+        <h2>Review names</h2>
+        {items.length > 1 && zoom.buttons}
+        <button title="Cancel review" disabled={busy} onClick={close}>
+          <X />
+        </button>
+      </div>
+      <small>
+        Lock a name to keep it unchanged during suggestions and numbering.
+        Unlock to edit it.
+      </small>
+      {busy ? (
         <div className="line">
-          <h2>Review names</h2>
-          <button disabled={busy} onClick={close}>
-            <X />
+          <span role="status">{progress}</span>
+          <button
+            disabled={stop.current?.signal.aborted}
+            onClick={() => {
+              stop.current.abort();
+              setProgress("Finishing current requests…");
+            }}
+          >
+            Stop
           </button>
         </div>
-        <p>Only new uploads can be renamed. Lock any names you want to keep.</p>
-        {busy ? (
-          <div className="line">
-            <span role="status">{progress}</span>
+      ) : (
+        <div className="actions">
+          <button disabled={!items.some((i) => !i.locked)} onClick={number}>
+            Number by city
+          </button>
+          <button
+            disabled={!vision || waiting || !grouped.some((i) => i.hash)}
+            onClick={() => suggest(items)}
+          >
+            Suggest names
+          </button>
+        </div>
+      )}
+      {!items.length ? (
+        <small>
+          No new photos left in this selection. Duplicates are skipped.
+        </small>
+      ) : !vision ? (
+        <small>
+          Set GEMINI_API_KEY and restart dev to enable optional Gemini
+          suggestions.
+        </small>
+      ) : waiting ? (
+        <small role="status">
+          Waiting for grouped photos to finish uploading…
+        </small>
+      ) : !grouped.length ? (
+        <small>
+          Move photos into a group and unlock the ones you want to name.
+        </small>
+      ) : grouped.some((i) => !i.hash) ? (
+        <small>Incomplete uploads will be skipped. Retry them in Photos.</small>
+      ) : null}
+      {message && <p role="alert">{message}</p>}
+      <div className="names" {...zoom.grid}>
+        {items.map((i) => (
+          <div key={i.id} className="name">
             <button
-              disabled={stop.current?.signal.aborted}
-              onClick={() => {
-                stop.current.abort();
-                setProgress("Finishing current requests…");
-              }}
+              className="inspect-name"
+              title={"Enlarge " + i.original}
+              disabled={!d.urls.has(i.id)}
+              onClick={() => inspect(i)}
             >
-              Stop
+              <Photo d={d} item={i} large />
             </button>
-          </div>
-        ) : (
-          <div className="actions">
-            <button disabled={!items.length} onClick={number}>
-              Number by city
-            </button>
-            <button
-              disabled={!vision || waiting || !grouped.some((i) => i.hash)}
-              onClick={() => suggest(items)}
-            >
-              Suggest names
-            </button>
-          </div>
-        )}
-        {!items.length ? (
-          <small>
-            No new photos left in this selection. Duplicates are skipped.
-          </small>
-        ) : !vision ? (
-          <small>
-            Set GEMINI_API_KEY and restart dev to enable optional Gemini
-            suggestions.
-          </small>
-        ) : waiting ? (
-          <small role="status">
-            Waiting for grouped photos to finish uploading…
-          </small>
-        ) : !grouped.length ? (
-          <small>
-            Move photos into a group and unlock the ones you want to name.
-          </small>
-        ) : grouped.some((i) => !i.hash) ? (
-          <small>
-            Incomplete uploads will be skipped. Retry them in Photos.
-          </small>
-        ) : null}
-        {message && <p role="alert">{message}</p>}
-        <div className="names">
-          {items.map((i) => (
-            <div key={i.id} className="name">
-              <img src={d.urls.get(i.id)} alt="" />
-              <div>
-                <small>
-                  {i.group} · {i.original}
-                </small>
-                <input
-                  aria-label={"Name " + i.original}
-                  value={i.name}
-                  disabled={busy || i.locked}
-                  onChange={(e) => edit(i, { name: e.target.value })}
-                  onBlur={() => edit(i, { name: kebab(i.name) })}
-                />
-                {i.status && <small>{i.status}</small>}
-              </div>
-              <span>.{i.ext}</span>
-              <button
-                title={i.locked ? "Unlock" : "Lock"}
-                disabled={busy}
-                onClick={() => edit(i, { locked: !i.locked })}
-              >
-                {i.locked ? <Lock /> : <Unlock />}
-              </button>
+            <div className="name-tools">
+              <small title={i.original}>
+                {i.group} · {i.original}
+              </small>
               {vision && (
                 <button
                   title="Retry suggestion"
@@ -237,18 +436,47 @@ function Names({ d, close }) {
                   <RefreshCw />
                 </button>
               )}
+              <button
+                title={
+                  i.locked
+                    ? "Unlock name to edit"
+                    : "Lock name to skip suggestions and numbering"
+                }
+                aria-label={i.locked ? "Unlock" : "Lock"}
+                aria-pressed={!!i.locked}
+                disabled={busy}
+                onClick={() => edit(i, { locked: !i.locked })}
+              >
+                {i.locked ? <Lock /> : <Unlock />}
+              </button>
             </div>
-          ))}
-        </div>
-        <button
-          className="primary"
-          disabled={busy || !items.length}
-          onClick={accept}
-        >
-          Accept {items.length} names
-        </button>
+            <div className="filename">
+              {i.status && <small>{i.status}</small>}
+              <div>
+                <input
+                  aria-label={"Name " + i.original}
+                  value={i.name}
+                  disabled={busy || i.locked}
+                  onChange={(e) => edit(i, { name: e.target.value })}
+                  onBlur={(e) => edit(i, { name: kebab(e.target.value) })}
+                />
+                <span>.{i.ext}</span>
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
-    </div>
+      <button
+        className="primary"
+        disabled={busy || !items.length}
+        onClick={accept}
+      >
+        Accept {items.length} names
+      </button>
+      {inspecting && (
+        <Inspect d={d} item={inspecting} close={() => inspect(null)} />
+      )}
+    </dialog>
   );
 }
 
@@ -256,7 +484,10 @@ export function Library({ d, compact, write }) {
   const [active, setActive] = useState("All photos"),
     [filter, setFilter] = useState("All"),
     [names, setNames] = useState(false),
-    [count, setCount] = useState(2);
+    [inspecting, inspect] = useState(null),
+    [more, setMore] = useState(false);
+  const menu = useRef();
+  useDismiss(more, setMore, menu);
   const file = useRef();
   const { tray } = d,
     used = d.used,
@@ -335,7 +566,16 @@ export function Library({ d, compact, write }) {
     onDragLeave: (e) => e.currentTarget.classList.remove("over"),
     onDrop: (e) => drop(e, group, before),
   });
-  function nudge(offset) {
+  function reorder(e, item) {
+    if (
+      !e.shiftKey ||
+      !["ArrowLeft", "ArrowRight"].includes(e.key) ||
+      !selection.includes(item) ||
+      selection.some((i) => i.group !== item.group)
+    )
+      return;
+    e.preventDefault();
+    const offset = e.key === "ArrowLeft" ? -1 : 1;
     const list = tray.items.filter((i) => i.group === selection[0].group);
     const index = list.indexOf(offset < 0 ? selection[0] : selection.at(-1));
     if (index + offset < 0 || index + offset >= list.length) return;
@@ -346,6 +586,7 @@ export function Library({ d, compact, write }) {
     d.clearSelection();
     d.change();
   }
+  const zoom = usePhotoZoom();
   const uploads = tray.items.filter((i) => !i.published);
   const upload = (
     <>
@@ -494,9 +735,17 @@ export function Library({ d, compact, write }) {
         )}
       </aside>
       <div className="library-main">
-        <div className="controls">
-          <div className="line">
-            <div className="actions">
+        <div className={"controls" + (ids.length ? " selecting" : "")}>
+          <div className="other" ref={menu}>
+            <button
+              className="more"
+              title="More photo controls"
+              aria-expanded={more}
+              onClick={() => setMore(!more)}
+            >
+              <Ellipsis />
+            </button>
+            <div className={"extras" + (more ? " menu" : "")}>
               <button
                 title="Undo organization"
                 disabled={!d.undo.length}
@@ -511,6 +760,20 @@ export function Library({ d, compact, write }) {
               >
                 <Redo2 />
               </button>
+              {!!uploads.length && !compact && (
+                <button
+                  title="Sort by capture time"
+                  onClick={() => {
+                    setMore(false);
+                    update(() => {
+                      tray.items.sort(order);
+                      tray.manual = false;
+                    });
+                  }}
+                >
+                  <ClockArrowUp />
+                </button>
+              )}
               <select
                 aria-label="Show photos"
                 value={filter}
@@ -524,51 +787,46 @@ export function Library({ d, compact, write }) {
                 onClick={() => {
                   tray.selected = visible.map((i) => i.id);
                   d.change();
+                  setMore(false);
                 }}
               >
                 Select all
               </button>
+              {ids.length > 0 && zoom.buttons}
             </div>
-            {!compact && (
-              <button
-                disabled={
-                  !(selection.length ? selection : tray.items).some(
-                    (i) => !i.published,
-                  )
-                }
-                onClick={() => setNames(true)}
-              >
-                Review names
-              </button>
-            )}
           </div>
           {ids.length > 0 && (
             <>
-              <div className="actions">
+              <button
+                title="Clear selection"
+                onClick={() => {
+                  d.clearSelection();
+                  d.change();
+                }}
+              >
+                <X />
+                {ids.length}
+                <span>selected</span>
+              </button>
+              {selection.some(
+                (i) => !i.published && !isUsed(i) && !d.progress.has(i.id),
+              ) && (
                 <button
-                  onClick={() => {
-                    d.clearSelection();
-                    d.change();
+                  title="Remove unused uploads from tray"
+                  onClick={(e) => {
+                    e.currentTarget
+                      .closest(".library")
+                      .focus({ preventScroll: true });
+                    d.removeSelected();
                   }}
                 >
-                  <X />
-                  {ids.length} selected
+                  <Trash2 />
                 </button>
-                {selection.some(
-                  (i) => !i.published && !isUsed(i) && !d.progress.has(i.id),
-                ) && (
-                  <button
-                    title="Remove unused uploads from tray"
-                    onClick={(e) => {
-                      e.currentTarget
-                        .closest(".library")
-                        .focus({ preventScroll: true });
-                      d.removeSelected();
-                    }}
-                  >
-                    <Trash2 />
-                  </button>
-                )}
+              )}
+              <div className="choice" title="Move to">
+                <FolderInput />
+                <span>Move to…</span>
+                <ChevronDown />
                 <select
                   value=""
                   aria-label="Move to"
@@ -581,78 +839,60 @@ export function Library({ d, compact, write }) {
                     <option key={g}>{g}</option>
                   ))}
                 </select>
-                {selection.length > 0 &&
-                  selection.every((i) => i.group === selection[0].group) && (
-                    <>
-                      <button title="Earlier" onClick={() => nudge(-1)}>
-                        <ArrowLeft />
-                      </button>
-                      <button title="Later" onClick={() => nudge(1)}>
-                        <ArrowRight />
-                      </button>
-                    </>
-                  )}
-                {selection.length === 1 &&
-                  (selection[0].hash || selection[0].published) && (
-                    <>
-                      <button onClick={() => cover("featured_image")}>
-                        Set featured
-                      </button>
-                      <button onClick={() => cover("hero_image")}>
-                        Set hero
-                      </button>
-                    </>
-                  )}
               </div>
-              <div className="actions">
-                <select
-                  aria-label="Layout"
-                  value={count}
-                  onChange={(e) => setCount(+e.target.value)}
-                >
-                  <option value={1}>Singles</option>
-                  <option value={2}>Pairs</option>
-                  <option value={3}>Triples</option>
-                </select>
-                <button
-                  className="primary"
-                  onClick={() => {
-                    write();
-                    insert(d, ids, count);
-                  }}
-                >
-                  Insert in story
-                </button>
-                {group !== unsorted && (
-                  <button
-                    onClick={() => {
-                      write();
-                      insert(d, ids, count, group);
-                    }}
-                  >
-                    With heading
-                  </button>
+
+              {selection.length === 1 &&
+                (selection[0].hash || selection[0].published) && (
+                  <div className="choice" title="Set cover">
+                    <Image />
+                    <span>Set…</span>
+                    <ChevronDown />
+                    <select
+                      value=""
+                      aria-label="Set cover"
+                      onChange={(e) => cover(e.target.value)}
+                    >
+                      <option value="" disabled>
+                        Set…
+                      </option>
+                      <option value="featured_image">Set featured</option>
+                      <option value="hero_image">Set hero</option>
+                    </select>
+                  </div>
                 )}
-              </div>
+              <InsertPhotos
+                d={d}
+                write={write}
+                selection={selection}
+                ids={ids}
+              />
             </>
           )}
-        </div>
-        {uploads.length > 0 && !compact && (
-          <div className="hint">
-            Shift-click for a range. Drag to reorder or move to a group.{" "}
+          {zoom.buttons}
+          {!compact && (
             <button
-              onClick={() =>
-                update(() => {
-                  d.tray.items.sort(order);
-                  d.tray.manual = false;
-                })
+              className="review-button"
+              title="Review names"
+              disabled={
+                !(selection.length ? selection : tray.items).some(
+                  (i) => !i.published,
+                )
               }
+              onClick={() => setNames(true)}
             >
-              Sort by capture time
+              <Tags />
+              <span>Review names</span>
             </button>
-          </div>
-        )}
-        <div className="tiles" {...target(group)}>
+          )}
+        </div>
+        <div
+          className="tiles"
+          role="group"
+          aria-label="Photos"
+          aria-description="Shift-click for a range. Drag to reorder or move to a group."
+          {...zoom.grid}
+          {...target(group)}
+        >
           {!visible.length && (
             <button className="dropzone" onClick={() => file.current.click()}>
               <Images size={32} />
@@ -673,11 +913,13 @@ export function Library({ d, compact, write }) {
                 onDragStart={(e) =>
                   drag(e, { ids: ids.includes(i.id) ? ids : [i.id] })
                 }
+                aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
+                onKeyDown={(e) => reorder(e, i)}
                 onClick={(e) => d.select(i, e.shiftKey)}
               >
                 <div className="thumb">
                   {d.urls.has(i.id) ? (
-                    <img loading="lazy" src={d.urls.get(i.id)} alt="" />
+                    <Photo d={d} item={i} large={zoom.large} />
                   ) : (
                     <span>{d.progress.get(i.id) ?? 0}%</span>
                   )}
@@ -700,6 +942,15 @@ export function Library({ d, compact, write }) {
                 </b>
                 <small>{i.group}</small>
               </button>
+              {d.urls.has(i.id) && (
+                <button
+                  className="expand"
+                  title={"Enlarge " + i.original}
+                  onClick={() => inspect(i)}
+                >
+                  <Maximize2 />
+                </button>
+              )}
               {i.error && (
                 <div className="actions">
                   <button
@@ -726,6 +977,9 @@ export function Library({ d, compact, write }) {
         </div>
       </div>
       {names && <Names d={d} close={() => setNames(false)} />}
+      {inspecting && (
+        <Inspect d={d} item={inspecting} close={() => inspect(null)} />
+      )}
     </div>
   );
 }
