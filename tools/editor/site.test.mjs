@@ -231,3 +231,79 @@ test("failed installs roll back new files and preserve existing variants", async
   assert.ok(!existsSync(site));
   assert.equal(readFileSync(ratios, "utf8"), "{}");
 });
+
+test("an animated GIF survives private editing and publication at each height", async (t) => {
+  const { store, id, reopen, identity } = await setup(t);
+  const width = 720,
+    height = 480;
+  const delay = [100, 130, 160];
+  const gif = await sharp(
+    Buffer.concat(
+      [30, 170, 170].map((v) => Buffer.alloc(width * height * 3, v)),
+    ),
+    { raw: { width, height: height * 3, channels: 3, pageHeight: height } },
+  )
+    .gif({ loop: 3, delay, keepDuplicateFrames: true })
+    .toBuffer();
+  // A GIF comment must survive only in the private original.
+  const tag = Buffer.from("PrivateTravelFixture");
+  const image = Buffer.concat([
+    gif.subarray(0, -1),
+    Buffer.from([0x21, 0xfe, tag.length]),
+    tag,
+    Buffer.from([0, 0x3b]),
+  ]);
+  const folder = store.dir(id);
+  const item = {
+    id: crypto.randomUUID(),
+    group: "Seville",
+    original: "sunset.GIF",
+    name: "sunset",
+    ...(await upload(folder, image)),
+  };
+  assert.equal(item.ext, "gif");
+  assert.equal(item.height, height);
+  const file = join(folder, item.hash);
+  assert.deepEqual(readFileSync(file), image);
+  async function checkGif(path, expectedHeight) {
+    const meta = await sharp(path).metadata();
+    assert.equal(meta.format, "gif");
+    assert.equal(meta.pages, 3);
+    assert.equal(meta.height, expectedHeight);
+    assert.equal(meta.width, Math.round(expectedHeight * 1.5));
+    assert.equal(meta.loop, 3);
+    assert.deepEqual(meta.delay, delay);
+    assert.ok(!readFileSync(path).includes(tag));
+  }
+  await checkGif(file + "-1200.gif", 480);
+  const small = await sharp(file + "-320.gif").metadata();
+  assert.equal(small.width, 320);
+  assert.deepEqual(small.delay, delay);
+  const poster = await sharp(file + ".jpg").metadata();
+  assert.equal(poster.format, "jpeg");
+  const draft = await reopen();
+  draft.tray.items.push(item);
+  draft.meta.featured_image = draft.meta.hero_image = "@" + item.id;
+  draft.doc = {
+    type: "doc",
+    content: [
+      {
+        type: "photos",
+        attrs: { rows: [[{ src: "@" + item.id, alt: "Sunset" }]] },
+      },
+    ],
+  };
+  await store.save(draft);
+  assert.equal((await reopen()).meta.featured_image, "@" + item.id);
+  await store.apply(await identity());
+  const src = root + "/sunset.gif";
+  assert.ok(source().includes("featured_image: " + src));
+  assert.ok(source().includes('<Figure src="./sunset.gif" alt="Sunset" />'));
+  for (const size of ["raw", ...sizes])
+    await checkGif(
+      "_img/res/" + size + "/" + src,
+      size === "raw" ? height : Math.min(size, height),
+    );
+  assert.equal(JSON.parse(readFileSync(ratios))[src], 1.5);
+  assert.deepEqual((await store.review(await identity())).files, []);
+});

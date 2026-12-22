@@ -6,9 +6,19 @@ import sharp from "sharp";
 const run = promisify(execFile);
 export const sizes = [20, 400, 800, 1600];
 
+// Decode and resize complete frames, preserving the source delays and loop.
+// Upscaling every frame can make a small animation many times larger.
+export function gifCopy(input, resize) {
+  const frames = sharp(input, { animated: true, failOn: "error" });
+  if (resize) frames.resize({ ...resize, withoutEnlargement: true });
+  return frames.gif({ keepDuplicateFrames: true, effort: 3 });
+}
+
 export async function variants(root, name, ci = false, unchanged = false) {
   const input = root + "/raw/" + name;
-  const { width, height } = await sharp(input).metadata();
+  // Read a single page here so height and the layout ratio describe one frame.
+  const { width, height, pages, format } = await sharp(input).metadata();
+  const gif = format === "gif";
   const ratio = Number((width / height).toFixed(3));
 
   const modified = ci ? null : statSync(input).mtimeMs;
@@ -16,15 +26,22 @@ export async function variants(root, name, ci = false, unchanged = false) {
   for (const size of sizes) {
     const output = root + "/" + size + "/" + name;
     const cached = statSync(output, { throwIfNoEntry: false });
-    if (cached?.size && (ci ? unchanged : modified - cached.mtimeMs <= 1))
-      continue;
+    if (cached?.size && (ci ? unchanged : modified - cached.mtimeMs <= 1)) {
+      if (!gif) continue;
+      // Local caches from the old pipeline contain full-sized GIFs at every size.
+      const meta = await sharp(output)
+        .metadata()
+        .catch(() => null);
+      if (meta?.height === Math.min(height, size) && meta.pages === pages)
+        continue;
+    }
     mkdirSync(dirname(output), { recursive: true });
     const temp = dirname(output) + "/.tmp-" + name.split("/").pop();
-    // The original pipeline converted GIFs without resizing their frames.
-    const resize = /\.gif$/i.test(name) ? [] : ["-resize", "x" + size];
-    await run("gm", ["convert", input, ...resize, temp], {
-      env: { ...process.env, OMP_NUM_THREADS: "1" },
-    });
+    if (gif) await gifCopy(input, { height: size }).toFile(temp);
+    else
+      await run("gm", ["convert", input, "-resize", "x" + size, temp], {
+        env: { ...process.env, OMP_NUM_THREADS: "1" },
+      });
     renameSync(temp, output);
     generated++;
   }

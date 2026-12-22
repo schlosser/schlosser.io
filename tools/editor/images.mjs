@@ -2,9 +2,10 @@ import { readFile, writeFile, rename } from "node:fs/promises";
 import sharp from "sharp";
 import exifr from "exifr";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync, renameSync } from "node:fs";
+import { writeFileSync, renameSync } from "node:fs";
 import { check } from "./document.mjs";
 import { kebab } from "./names.mjs";
+import { gifCopy } from "../../scripts/variants.mjs";
 
 export const digest = (data) => createHash("sha256").update(data).digest("hex");
 export const hashOK = (hash) =>
@@ -36,20 +37,40 @@ export async function upload(dir, data) {
   const png = data
     .subarray(0, 8)
     .equals(Buffer.from("89504e470d0a1a0a", "hex"));
-  check(jpeg || png, "Choose a JPEG or PNG");
+  const gif = ["GIF87a", "GIF89a"].includes(data.toString("latin1", 0, 6));
+  check(jpeg || png || gif, "Choose a JPEG or PNG, or a GIF");
   const input = sharp(data, options);
   const info = await input.metadata();
   check(
-    info.format === (jpeg ? "jpeg" : "png") && !(info.pages > 1),
-    "Choose a still JPEG or PNG",
+    info.format === (jpeg ? "jpeg" : png ? "png" : "gif") &&
+      (gif || !(info.pages > 1)),
+    "Choose a still JPEG or PNG, or a GIF",
   );
-  const exif = await exifr.parse(data, ["DateTimeOriginal"]).catch(() => null);
+  if (gif) {
+    check(
+      info.width * info.height * (info.pages || 1) <= 256_000_000,
+      "Choose a shorter or smaller GIF (256 megapixels across all frames).",
+    );
+    // Only serve re-encoded previews. The original stays in private storage.
+    for (const size of [320, 1200]) {
+      const preview = await gifCopy(data, {
+        width: size,
+        height: size,
+        fit: "inside",
+      }).toBuffer();
+      await privateWrite(file + "-" + size + ".gif", preview);
+    }
+  }
+  const exif = gif
+    ? null
+    : await exifr.parse(data, ["DateTimeOriginal"]).catch(() => null);
   const record = {
     hash,
     captured: exif?.DateTimeOriginal?.getTime?.() || null,
-    ext: jpeg ? "jpg" : "png",
+    ext: jpeg ? "jpg" : info.format,
     ...info.autoOrient,
   };
+  // Gemini always receives a metadata-free still, including for GIFs.
   const thumb = await input
     .rotate()
     .resize(1200, 1200, { fit: "inside", withoutEnlargement: true })
@@ -66,6 +87,7 @@ export async function upload(dir, data) {
 
 export function publicCopy(input, path) {
   // Sharp strips EXIF (including GPS), IPTC and XMP by default.
+  if (path.endsWith(".gif")) return gifCopy(input);
   return sharp(input, options)
     .rotate()
     .jpeg({ quality: 94 })
@@ -79,14 +101,18 @@ const model = "gemini-3.1-flash-lite";
 const prompt =
   "Describe the main visible subject in 2 to 5 short English words for a filename. No locations, names, numbers or commentary.";
 export async function suggest(dir, hash, key, request = fetch) {
-  check(
-    hashOK(hash) && existsSync(dir + "/" + hash + ".json"),
-    "Upload this photo first",
-  );
+  check(hashOK(hash), "Upload this photo first");
+  const file = dir + "/" + hash;
+  const record = await recordFor(file).catch(() => null);
+  check(record?.hash === hash, "Upload this photo first");
   const cache = dir + "/" + hash + "-" + digest(model + prompt) + ".txt";
-  if (existsSync(cache)) return readFileSync(cache, "utf8");
+  try {
+    return await readFile(cache, "utf8");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
   check(key, "Set GEMINI_API_KEY on the server or use numbered names.");
-  const data = await sharp(dir + "/" + hash + ".jpg")
+  const data = await sharp(file + ".jpg")
     .resize(384, 384, { fit: "inside", withoutEnlargement: true })
     .jpeg()
     .toBuffer();
@@ -116,11 +142,12 @@ export async function suggest(dir, hash, key, request = fetch) {
       }),
     },
   );
+  check(res.status !== 429, "Gemini rate limit reached. Try again later.", 429);
   check(res.ok, "Naming unavailable. Retry or use numbered names.", 502);
   const name = kebab(
     (await res.json()).candidates?.[0]?.content?.parts?.[0]?.text ?? "",
   );
   check(name, "No subject returned. Try again.", 502);
-  atomic(cache, name);
+  await privateWrite(cache, name);
   return name;
 }

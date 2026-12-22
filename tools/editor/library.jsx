@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { unsorted, api, order } from "./session.js";
 import { drag, data, transfer, insert } from "./story.js";
-import { propose, kebab, reviewItems } from "./names.mjs";
+import { propose, kebab, reviewItems, suggestBatch } from "./names.mjs";
 
 function Names({ d, close }) {
   const [edits, setEdits] = useState(
@@ -32,7 +32,8 @@ function Names({ d, close }) {
   const grouped = items.filter((i) => !i.locked && i.group !== unsorted);
   const waiting = grouped.some((i) => !i.hash && !i.error);
   const [progress, setProgress] = useState("");
-  const stop = useRef(false);
+  const stop = useRef();
+  useEffect(() => () => stop.current?.abort(), []);
   const busy = !!progress;
   const [message, setMessage] = useState("");
   const [vision, setVision] = useState(sessionStorage.vision === "true");
@@ -87,32 +88,33 @@ function Names({ d, close }) {
     )
       return;
     setMessage("");
-    stop.current = false;
+    stop.current = new AbortController();
     const taken = used();
     const queued = new Set(queue.map((i) => i.id));
     for (const item of items) if (!queued.has(item.id)) taken.add(item.name);
-    for (const [index, i] of queue.entries()) {
-      if (stop.current) {
-        setMessage("Stopped. You can keep the suggestions so far.");
-        break;
-      }
-      setProgress(`Describing photo ${index + 1} of ${queue.length}…`);
-      edit(i, { status: "Describing…" });
-      try {
+    const progress = (count) =>
+      setProgress(`Naming photos · ${count} of ${queue.length} processed…`);
+    progress(0);
+    const { signal } = stop.current;
+    const { failed, completed } = await suggestBatch(queue, taken, {
+      signal,
+      edit,
+      progress,
+      describe: async (item) => {
         const { subject } = await api("suggest", {
           id: d.id,
-          hash: i.hash,
+          hash: item.hash,
           consent: true,
         });
-        edit(i, { name: propose(i.group, subject, taken), status: null });
-      } catch (e) {
-        edit(i, { status: e.message });
-        setMessage(
-          `Stopped at photo ${index + 1} of ${queue.length}. Retry this photo or the batch. Completed suggestions are cached.`,
-        );
-        break;
-      }
-    }
+        return subject;
+      },
+    });
+    if (signal.aborted)
+      setMessage("Stopped. You can keep the suggestions so far.");
+    else if (failed)
+      setMessage(
+        `${completed - failed} of ${queue.length} named. Retry individual photos or the batch. Completed suggestions are cached.`,
+      );
     setProgress("");
   }
   function accept() {
@@ -138,6 +140,7 @@ function Names({ d, close }) {
       if (edited)
         Object.assign(item, { name: edited.name, locked: edited.locked });
     }
+    d.clearSelection();
     d.change();
     close();
   }
@@ -155,10 +158,10 @@ function Names({ d, close }) {
           <div className="line">
             <span role="status">{progress}</span>
             <button
-              disabled={stop.current}
+              disabled={stop.current?.signal.aborted}
               onClick={() => {
-                stop.current = true;
-                setProgress("Finishing the current photo…");
+                stop.current.abort();
+                setProgress("Finishing current requests…");
               }}
             >
               Stop
@@ -264,6 +267,7 @@ export function Library({ d, compact, write }) {
   function update(fn) {
     d.remember();
     fn();
+    d.clearSelection();
     d.change();
   }
   function addGroup(name = prompt("Name this group or city")?.trim(), old) {
@@ -339,6 +343,7 @@ export function Library({ d, compact, write }) {
   }
   function cover(key) {
     d.meta[key] = d.src(selection[0], true);
+    d.clearSelection();
     d.change();
   }
   const uploads = tray.items.filter((i) => !i.published);
@@ -349,7 +354,7 @@ export function Library({ d, compact, write }) {
         hidden
         type="file"
         multiple
-        accept="image/jpeg,image/png"
+        accept="image/jpeg,image/png,image/gif"
         onChange={(e) => {
           d.add(e.target.files, group);
           e.target.value = "";
@@ -542,7 +547,7 @@ export function Library({ d, compact, write }) {
               <div className="actions">
                 <button
                   onClick={() => {
-                    tray.selected = [];
+                    d.clearSelection();
                     d.change();
                   }}
                 >
@@ -636,12 +641,12 @@ export function Library({ d, compact, write }) {
           <div className="hint">
             Shift-click for a range. Drag to reorder or move to a group.{" "}
             <button
-              onClick={() => {
-                d.remember();
-                d.tray.items.sort(order);
-                d.tray.manual = false;
-                d.change();
-              }}
+              onClick={() =>
+                update(() => {
+                  d.tray.items.sort(order);
+                  d.tray.manual = false;
+                })
+              }
             >
               Sort by capture time
             </button>
@@ -652,7 +657,7 @@ export function Library({ d, compact, write }) {
             <button className="dropzone" onClick={() => file.current.click()}>
               <Images size={32} />
               <b>{tray.items.length ? "No photos here" : "Drop photos here"}</b>
-              <span>Choose JPEG or PNG files · 40 MB each</span>
+              <span>Choose JPEG, PNG or GIF files · 40 MB each</span>
             </button>
           )}
           {visible.map((i) => (
