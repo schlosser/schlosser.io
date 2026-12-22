@@ -10,8 +10,6 @@ import {
   Tags,
   Maximize2,
   Upload,
-  ArrowUp,
-  ArrowDown,
   Undo2,
   Redo2,
   Plus,
@@ -664,26 +662,25 @@ export function Library({ d, compact, write }) {
                     <GripVertical />
                   </span>
                 )}
-                <button onClick={() => setActive(g)}>
+                <button
+                  onClick={() => setActive(g)}
+                  aria-keyshortcuts={
+                    custom ? "Shift+ArrowUp Shift+ArrowDown" : undefined
+                  }
+                  onKeyDown={(e) => {
+                    if (
+                      !custom ||
+                      !e.shiftKey ||
+                      !["ArrowUp", "ArrowDown"].includes(e.key)
+                    )
+                      return;
+                    e.preventDefault();
+                    moveGroup(g, e.key === "ArrowUp" ? -1 : 1);
+                  }}
+                >
                   {g}
                   <small>{items.length}</small>
                 </button>
-                {custom && current === g && (
-                  <>
-                    <button
-                      title="Move group up"
-                      onClick={() => moveGroup(g, -1)}
-                    >
-                      <ArrowUp />
-                    </button>
-                    <button
-                      title="Move group down"
-                      onClick={() => moveGroup(g, 1)}
-                    >
-                      <ArrowDown />
-                    </button>
-                  </>
-                )}
               </div>
             );
           })}
