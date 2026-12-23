@@ -134,7 +134,7 @@ async function validateTray(dir, tray, published) {
       );
       hashes.add(item.hash);
       uploads.push(item);
-    } else check(["png", "jpg"].includes(item.ext));
+    } else check(["png", "jpg", "gif"].includes(item.ext));
   }
   // Bound cold metadata reads on remote storage after a server restart.
   async function verifyUploads() {

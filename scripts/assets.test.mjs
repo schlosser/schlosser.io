@@ -95,3 +95,24 @@ test("CI reuses only matching images and drops deleted variants", async (t) => {
   assert.match(run(), /1 reused, 1 rebuilt, 1 variant generated/);
   assert.ok(existsSync(path("20/changed.png")));
 });
+
+test("local caches upgrade unscaled GIFs once and reuse properly sized frames", async (t) => {
+  const { variants, sizes } = await import("./variants.mjs");
+  const root = mkdtempSync(join(tmpdir(), "gif-cache-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const image = await sharp({
+    create: { width: 120, height: 80, channels: 3, background: "red" },
+  })
+    .gif()
+    .toBuffer();
+  const name = "scene.gif";
+  for (const dir of ["raw", ...sizes]) {
+    mkdirSync(join(root, String(dir)));
+    writeFileSync(join(root, String(dir), name), image);
+  }
+  assert.deepEqual(await variants(root, name), { ratio: 1.5, generated: 1 });
+  const small = await sharp(join(root, "20", name)).metadata();
+  assert.equal(small.width, 30);
+  assert.equal(small.height, 20);
+  assert.equal((await variants(root, name)).generated, 0);
+});

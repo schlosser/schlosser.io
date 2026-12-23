@@ -309,7 +309,7 @@ export class Draft {
     // drop a live story reference as a side effect of a tray action.
     this.undo.at(-1).removed = removed;
     this.tray.items = this.tray.items.filter((item) => !removed.includes(item));
-    this.tray.selected = [];
+    this.clearSelection();
     this.change();
   }
   history(reverse = false) {
@@ -361,6 +361,10 @@ export class Draft {
     };
     this.change();
   }
+  clearSelection() {
+    this.tray.selected = [];
+    this.last = null;
+  }
   select(item, shift) {
     const { selected } = this.tray;
     const a = this.ordered.findIndex((i) => i.id === this.last);
@@ -378,9 +382,10 @@ export class Draft {
     this.change();
   }
   move(ids, group, before) {
-    if (ids.includes(before)) return;
-    this.remember();
+    if (!ids.length || ids.includes(before)) return;
     const moving = this.ordered.filter((i) => ids.includes(i.id));
+    if (!moving.length) return;
+    this.remember();
     const rest = this.tray.items.filter((i) => !ids.includes(i.id));
     moving.forEach((i) => (i.group = group));
     rest.splice(
@@ -390,6 +395,7 @@ export class Draft {
     );
     this.tray.items = rest;
     this.tray.manual = true;
+    this.clearSelection();
     this.change();
   }
   add(files, group = unsorted) {
@@ -398,8 +404,11 @@ export class Draft {
       ...this.tray.items.map((i) => i.name),
     ]);
     for (const file of files) {
-      if (!/\.(jpe?g|png)$/i.test(file.name) || file.size > 40 * 1024 ** 2) {
-        this.notice = "Only JPEG and PNG files up to 40 MB are supported.";
+      if (
+        !/\.(jpe?g|png|gif)$/i.test(file.name) ||
+        file.size > 40 * 1024 ** 2
+      ) {
+        this.notice = "Choose JPEG, PNG or GIF files up to 40 MB.";
         continue;
       }
       let item = this.tray.items.find(
@@ -422,7 +431,7 @@ export class Draft {
           group,
           original: file.name,
           size: file.size,
-          ext: /png$/i.test(file.name) ? "png" : "jpg",
+          ext: file.name.split(".").at(-1).toLowerCase().replace("jpeg", "jpg"),
         };
         this.tray.items.push(item);
       }
@@ -488,11 +497,16 @@ export class Draft {
           );
         } else {
           Object.assign(item, data);
-          if (!this.urls.has(item.id) && !this.large.has(item.id))
-            this.show(
-              item,
-              await api("thumbnail", { id: this.id, hash: data.hash }),
-            );
+          if (
+            (!this.urls.has(item.id) || data.ext === "gif") &&
+            !this.large.has(item.id)
+          ) {
+            const preview = await api("thumbnail", {
+              id: this.id,
+              hash: data.hash,
+            });
+            if (!this.large.has(item.id)) this.show(item, preview);
+          }
           if (!this.tray.manual) this.tray.items.sort(order);
         }
         this.files.delete(item.id);
