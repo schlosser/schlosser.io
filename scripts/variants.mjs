@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdirSync, statSync, renameSync } from "node:fs";
+import { mkdirSync, statSync, renameSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
 import sharp from "sharp";
 const run = promisify(execFile);
@@ -14,19 +14,20 @@ export function gifCopy(input, resize) {
   return frames.gif({ keepDuplicateFrames: true, effort: 3 });
 }
 
-export async function variants(root, name, ci = false, unchanged = false) {
+// A known cache decision (CI or watch) takes precedence over timestamps.
+export async function variants(root, name, unchanged) {
   const input = root + "/raw/" + name;
   // Read a single page here so height and the layout ratio describe one frame.
   const { width, height, pages, format } = await sharp(input).metadata();
   const gif = format === "gif";
   const ratio = Number((width / height).toFixed(3));
 
-  const modified = ci ? null : statSync(input).mtimeMs;
+  const modified = unchanged === undefined ? statSync(input).mtimeMs : null;
   let generated = 0;
   for (const size of sizes) {
     const output = root + "/" + size + "/" + name;
     const cached = statSync(output, { throwIfNoEntry: false });
-    if (cached?.size && (ci ? unchanged : modified - cached.mtimeMs <= 1)) {
+    if (cached?.size && (unchanged ?? modified - cached.mtimeMs <= 1)) {
       if (!gif) continue;
       // Local caches from the old pipeline contain full-sized GIFs at every size.
       const meta = await sharp(output)
@@ -36,13 +37,19 @@ export async function variants(root, name, ci = false, unchanged = false) {
         continue;
     }
     mkdirSync(dirname(output), { recursive: true });
-    const temp = dirname(output) + "/.tmp-" + name.split("/").pop();
-    if (gif) await gifCopy(input, { height: size }).toFile(temp);
-    else
-      await run("gm", ["convert", input, "-resize", "x" + size, temp], {
-        env: { ...process.env, OMP_NUM_THREADS: "1" },
-      });
-    renameSync(temp, output);
+    const temp =
+      dirname(output) + "/.tmp-" + process.pid + "-" + name.split("/").pop();
+    try {
+      if (gif) await gifCopy(input, { height: size }).toFile(temp);
+      else
+        await run("gm", ["convert", input, "-resize", "x" + size, temp], {
+          env: { ...process.env, OMP_NUM_THREADS: "1" },
+        });
+      renameSync(temp, output);
+    } catch (error) {
+      rmSync(temp, { force: true });
+      throw error;
+    }
     generated++;
   }
   return { ratio, generated };

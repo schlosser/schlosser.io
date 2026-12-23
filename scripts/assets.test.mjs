@@ -1,18 +1,82 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import { test } from "node:test";
 import sharp from "sharp";
+
+test(
+  "watch recovers from an incomplete image and tracks replacements, moves and deletions",
+  { timeout: 20000 },
+  async (t) => {
+    const cwd = mkdtempSync(join(tmpdir(), "watch-"));
+    const raw = join(cwd, "_img/res/raw");
+    mkdirSync(raw, { recursive: true });
+    mkdirSync(join(cwd, "public"));
+    const child = spawn(
+      process.execPath,
+      [resolve("scripts/watch-images.mjs")],
+      { cwd },
+    );
+    t.after(() => {
+      child.kill();
+      rmSync(cwd, { recursive: true, force: true });
+    });
+    const lines = createInterface({ input: child.stdout })[
+      Symbol.asyncIterator
+    ]();
+    async function until(message) {
+      for (;;) {
+        const { done, value } = await lines.next();
+        assert.ok(!done, "Watcher exited before " + message);
+        if (value.includes(message)) return;
+      }
+    }
+    const ratios = () =>
+      JSON.parse(readFileSync(join(cwd, "src/generated/ratios.json")));
+    const photo = (width) =>
+      sharp({ create: { width, height: 2, channels: 3, background: "red" } })
+        .png()
+        .toBuffer();
+    await until("watching");
+    const path = join(raw, "trip/photo.png");
+    mkdirSync(join(raw, "trip"));
+    writeFileSync(path, "incomplete");
+    await until("1 failed");
+    writeFileSync(path, await photo(4));
+    await until("4 variants generated");
+    assert.deepEqual(ratios(), { "trip/photo.png": 2 });
+
+    writeFileSync(path, await photo(1));
+    utimesSync(path, 1, 1);
+    await until("4 variants generated");
+    assert.deepEqual(ratios(), { "trip/photo.png": 0.5 });
+    const small = join(cwd, "_img/res/20/trip/photo.png");
+    assert.equal((await sharp(small).metadata()).width, 10);
+
+    const moved = join(raw, "moved.PNG");
+    renameSync(path, moved);
+    await until("4 variants generated");
+    assert.deepEqual(ratios(), { "moved.PNG": 0.5 });
+    assert.ok(!existsSync(small));
+    rmSync(moved);
+    await until("1 removed");
+    assert.deepEqual(ratios(), {});
+    for (const size of [20, 400, 800, 1600])
+      assert.ok(!existsSync(join(cwd, "_img/res", String(size), "moved.PNG")));
+  },
+);
 
 test("image-only runs report progress and reuse sizes without building CSS", async (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "images-"));

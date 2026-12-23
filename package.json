@@ -17,7 +17,7 @@
     "yaml": "^2.9.1"
   },
   "scripts": {
-    "dev": "node scripts/ensure-gm.mjs && node scripts/assets.mjs && astro dev --config tools/editor/dev.mjs",
+    "dev": "node scripts/ensure-gm.mjs && astro dev --config tools/editor/dev.mjs",
     "build": "node scripts/assets.mjs && astro build",
     "check": "astro check",
     "preview": "astro preview",
@@ -25,6 +25,7 @@
     "test": "node scripts/assets.mjs && node --test scripts/*.test.mjs tools/editor/*.test.mjs",
     "assets": "node scripts/assets.mjs",
     "images": "node scripts/ensure-gm.mjs && node scripts/assets.mjs --images-only",
+    "images:watch": "node scripts/ensure-gm.mjs && node scripts/watch-images.mjs",
     "lint": "eslint src scripts tools/editor *.mjs .niteshift/*.mjs",
     "format": "prettier --write \"*.mjs\" \"{src,scripts,.niteshift}/**/*.{ts,mjs,astro}\" \"tools/editor/**/*.{mjs,js,jsx,css}\"",
     "format:check": "prettier --check \"*.mjs\" \"{src,scripts,.niteshift}/**/*.{ts,mjs,astro}\" \"tools/editor/**/*.{mjs,js,jsx,css}\"",
@@ -43,6 +44,7 @@
     "@tiptap/starter-kit": "^3.35.3",
     "@types/node": "^22.20.8",
     "cheerio": "^1.2.0",
+    "chokidar": "^5.0.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "eslint-plugin-astro": "^3.2.3",
