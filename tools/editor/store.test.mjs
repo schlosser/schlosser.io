@@ -22,16 +22,20 @@ function temp(t) {
 
 test("concurrent writers conflict, recovery survives restart, external edits are protected", async (t) => {
   const path = temp(t);
-  const store = workspace(path);
+  const pending = new Map();
+  const store = workspace(path, pending);
   const draft = await store.open({ slug: "france-spain-summer-2016" });
   const original = (await store.load(draft.id)).source;
   draft.meta.title = "Palaces: a tour";
-  const [a, b] = await Promise.allSettled([
+  const [a, b, reloaded] = await Promise.allSettled([
     store.save(draft),
     store.save(draft),
+    // Vite can reload the editor while the first save is still in flight.
+    workspace(path, pending).save(draft),
   ]);
   assert.equal(a.status, "fulfilled");
   assert.equal(b.reason.status, 409);
+  assert.equal(reloaded.reason.status, 409);
   assert.equal(
     (await store.load(draft.id)).source,
     original.replace(

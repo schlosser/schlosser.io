@@ -53,6 +53,8 @@ The editor trusts a same-origin browser on the local loopback interface. Keep th
 
 Wait for **Saved** before closing the tab. Reopen from **Drafts** on the same machine or task, or choose **Edit this post** after applying. For an interrupted upload, choose the original files again. The editor detects duplicate content. On a failed save, correct the reported issue and retry. If two tabs conflict, copy out unsaved text before reopening the latest revision.
 
+If a GIF shows **Choose a JPEG or PNG** after an update, the dev server is still running the older upload code. Keep the editor tab open, restart `yarn dev` once, then click **Retry** on the GIF. Unlock the session again if prompted.
+
 If someone edited the article outside the editor, choose **Apply to site → Update draft from site**. The editor uses Git to combine independent changes in the private draft and keeps your tray. If changes overlap, review both versions and choose which whole document to keep, or close the dialog. Review the updated draft and choose **Apply to site** again to change the site. For an exact match already referenced by this article, the confirmation lists whether the editor will reuse a clean photo or remove metadata from an existing copy. Different photos with the same path require distinct names.
 
 The title menu lets you start a fresh copy from the site or restore the previous save within the same site revision. To permanently delete a private draft and all of its uploads and revisions, use **Delete** in Drafts or **Delete draft** in the title menu and confirm. Published posts and public image files stay intact. Unsupported markup appears read-only. The editor never evaluates arbitrary MDX.

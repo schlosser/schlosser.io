@@ -21,15 +21,12 @@ async function body(req, limit) {
   return Buffer.concat(chunks);
 }
 
-export function middleware(server, store = workspace()) {
-  const sessions = new Map(),
-    bundles = new Map();
+export function middleware(state, directory) {
+  const store = workspace(directory, state.pending);
+  const { sessions, bundles } = state;
   const keyFile = "/data/schlosser-travel/access";
   if (process.env.NITESHIFT_TASK_ID && !existsSync(keyFile))
     atomic(keyFile, randomBytes(24).toString("base64url") + "\n");
-  server.watcher.on("change", (path) => {
-    if (path.includes("/tools/editor/")) bundles.clear();
-  });
   async function bundle(name) {
     if (!bundles.has(name)) {
       const result = await build({
@@ -45,11 +42,7 @@ export function middleware(server, store = workspace()) {
     }
     return bundles.get(name);
   }
-  let applying = false,
-    uploads = 0,
-    naming = 0;
-  return async (req, res, next) => {
-    if (!req.url.startsWith("/__editor/")) return next();
+  return async (req, res) => {
     const url = new URL(req.url, "http://localhost"),
       route = url.pathname.slice("/__editor/".length);
     function send(type, data) {
@@ -125,8 +118,8 @@ export function middleware(server, store = workspace()) {
       if (route === "capabilities")
         return json({ vision: !!process.env.GEMINI_API_KEY });
       if (route === "upload") {
-        check(uploads < 4, "Upload queue full. Retry in a moment.", 429);
-        uploads++;
+        check(state.uploads < 4, "Upload queue full. Retry in a moment.", 429);
+        state.uploads++;
         try {
           return json(
             await upload(
@@ -135,7 +128,7 @@ export function middleware(server, store = workspace()) {
             ),
           );
         } finally {
-          uploads--;
+          state.uploads--;
         }
       }
       const input = JSON.parse((await body(req, 4 * 1024 * 1024)).toString());
@@ -165,11 +158,11 @@ export function middleware(server, store = workspace()) {
       if (route === "suggest") {
         check(input.consent === true, "Confirm naming first.");
         check(
-          naming < namingConcurrency,
+          state.naming < namingConcurrency,
           "Naming queue full. Retry in a moment.",
           429,
         );
-        naming++;
+        state.naming++;
         try {
           return json({
             subject: await suggest(
@@ -179,16 +172,16 @@ export function middleware(server, store = workspace()) {
             ),
           });
         } finally {
-          naming--;
+          state.naming--;
         }
       }
       if (route === "apply") {
-        check(!applying, "Another apply is in progress.", 409);
-        applying = true;
+        check(!state.applying, "Another apply is in progress.", 409);
+        state.applying = true;
         try {
           return json(await store.apply(input));
         } finally {
-          applying = false;
+          state.applying = false;
         }
       }
       check(
@@ -205,7 +198,8 @@ export function middleware(server, store = workspace()) {
         404,
       );
       check(
-        !applying || !["save", "recover", "remove", "sync"].includes(route),
+        !state.applying ||
+          !["save", "recover", "remove", "sync"].includes(route),
         "Applying. Retry in a moment.",
         409,
       );
