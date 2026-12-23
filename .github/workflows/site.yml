@@ -32,16 +32,21 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.23.4'
-          cache: npm
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.yarn/berry/cache
+          key: yarn-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
 
       - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends graphicsmagick
-          npm ci
+          corepack enable yarn
+          yarn install --immutable
 
-      - run: npm run lint
-      - run: npm run format:check
+      - run: yarn lint
+      - run: yarn format:check
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -55,17 +60,17 @@ jobs:
           restore-keys: |
             photos-ubuntu24-${{ hashFiles('scripts/assets.mjs', 'scripts/variants.mjs') }}-
 
-      - run: npm test
+      - run: yarn test
         env:
           PHOTO_ORIGINALS: ${{ runner.temp }}/originals
-      - run: npm run check
+      - run: yarn check
       - name: Build the static site
         run: |
-          # npm test already prepared the assets. Hard-link the photo library
+          # yarn test already prepared the assets. Hard-link the photo library
           # into the output instead of making a second 6.7 GiB copy.
           unlink public/img
           mv tools/editor "$RUNNER_TEMP/travel-editor"
-          npm exec -- astro build
+          yarn astro build
           cp -al _img dist/img
           test -s dist/index.html
           test -s dist/rss.xml

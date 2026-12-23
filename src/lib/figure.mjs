@@ -1,11 +1,12 @@
 import { anchor } from "./anchor.mjs";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { posix } from "node:path";
 import { escapeAttribute } from "entities";
 
 const json = (name) =>
   JSON.parse(readFileSync("src/" + name + ".json", "utf8"));
 let ratios;
+let ratiosModified;
 const icon = readFileSync("src/lib/link.svg", "utf8");
 
 export function source(root, src) {
@@ -22,8 +23,12 @@ export function figure({
   id = anchor(src),
   class: style = "with-viewer",
 }) {
-  if (!ratios || (import.meta.env?.DEV && src && !Object.hasOwn(ratios, src)))
+  const modified =
+    import.meta.env?.DEV && statSync("src/generated/ratios.json").mtimeMs;
+  if (!ratios || modified !== ratiosModified) {
     ratios = json("generated/ratios");
+    ratiosModified = modified;
+  }
   if (src && !Object.hasOwn(ratios, src))
     throw new Error("Missing image: " + src);
   const fallback = posix
