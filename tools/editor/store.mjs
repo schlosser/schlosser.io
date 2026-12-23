@@ -153,7 +153,7 @@ async function validateTray(dir, tray, published) {
 }
 // A single atomic pointer commits the MDX and its sidecar together. Retain
 // the last revision and any open editing bases for undo/recovery.
-export function workspace(path = root()) {
+export function workspace(path = root(), pending = new Map()) {
   mkdirSync(path, { recursive: true, mode: 0o700 });
   check(
     !realpathSync(path).startsWith(realpathSync(".") + "/") &&
@@ -667,7 +667,6 @@ export function workspace(path = root()) {
       if (key.startsWith(id + "/")) bases.delete(key);
     return { deleted: true };
   }
-  const pending = new Map();
   function serial(fn) {
     return async (input) => {
       const id = input.id ?? input.slug ?? "new";
