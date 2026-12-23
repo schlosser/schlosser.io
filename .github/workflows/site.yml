@@ -48,25 +48,40 @@ jobs:
       - run: yarn lint
       - run: yarn format:check
 
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore resized photos
+        id: photos
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
+          path: &photo_paths |
             .photo-manifest
             _img/res/20
             _img/res/400
             _img/res/800
             _img/res/1600
-          key: photos-ubuntu24-${{ hashFiles('scripts/assets.mjs', 'scripts/variants.mjs') }}-${{ steps.originals.outputs.tree }}
+          key: photos-ubuntu24-v2-${{ hashFiles('scripts/resize-settings.json') }}-${{ steps.originals.outputs.tree }}
+          # Prefer the same settings, then reuse compatible formats from another
+          # manifest. The final prefix is the last known compatible legacy build.
           restore-keys: |
-            photos-ubuntu24-${{ hashFiles('scripts/assets.mjs', 'scripts/variants.mjs') }}-
+            photos-ubuntu24-v2-${{ hashFiles('scripts/resize-settings.json') }}-
+            photos-ubuntu24-v2-
+            photos-ubuntu24-7a453c772fb404ccac88a3593662e8a4f3ffcd083bb9e8e55a0a4a701e44549d-
 
-      - run: yarn test
+      - run: yarn images
         env:
           PHOTO_ORIGINALS: ${{ runner.temp }}/originals
+      - name: Save resized photos
+        if: steps.photos.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *photo_paths
+          key: ${{ steps.photos.outputs.cache-primary-key }}
+
+      - run: node scripts/styles.mjs
+      - run: yarn test:unit
       - run: yarn check
       - name: Build the static site
         run: |
-          # yarn test already prepared the assets. Hard-link the photo library
+          # The assets are already prepared. Hard-link the photo library
           # into the output instead of making a second 6.7 GiB copy.
           unlink public/img
           mv tools/editor "$RUNNER_TEMP/travel-editor"

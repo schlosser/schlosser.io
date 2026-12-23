@@ -7,6 +7,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -113,28 +114,35 @@ test("image-only runs report progress and reuse sizes without building CSS", asy
   assert.match(run(), /1\/1 done, 1 reused, 0 rebuilt, 0 variants generated/);
 });
 
-test("CI reuses only matching images and drops deleted variants", async (t) => {
+function ciImages(t) {
   const cwd = mkdtempSync(join(tmpdir(), "photos-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const path = (name) => join(cwd, "_img/res", name);
   mkdirSync(path("raw"), { recursive: true });
-  mkdirSync(join(cwd, "_scss"));
   mkdirSync(join(cwd, "public"));
-  writeFileSync(join(cwd, "_scss/style.scss"), "");
   const originals = join(cwd, "originals");
+  const git = (...args) => execFileSync("git", args, { cwd });
+  git("init", "-q");
   function run() {
     // Use the same NUL-separated paths and Git blob IDs as the workflow.
-    const git = (...args) => execFileSync("git", args, { cwd });
     git("add", "_img/res/raw");
     const tree = git("write-tree").toString().trim();
     writeFileSync(originals, git("ls-tree", "-rz", tree + ":_img/res/raw"));
-    return execFileSync(process.execPath, [resolve("scripts/assets.mjs")], {
-      cwd,
-      env: { ...process.env, PHOTO_ORIGINALS: originals },
-      encoding: "utf8",
-    });
+    return execFileSync(
+      process.execPath,
+      [resolve("scripts/assets.mjs"), "--images-only"],
+      {
+        cwd,
+        env: { ...process.env, PHOTO_ORIGINALS: originals },
+        encoding: "utf8",
+      },
+    );
   }
-  execFileSync("git", ["init", "-q"], { cwd });
+  return { path, run, originals, manifest: join(cwd, ".photo-manifest") };
+}
+
+test("CI reuses only matching images and drops deleted variants", async (t) => {
+  const { path, run } = ciImages(t);
   const photo = (name, background) =>
     sharp({ create: { width: 2, height: 2, channels: 3, background } })
       .png()
@@ -158,6 +166,40 @@ test("CI reuses only matching images and drops deleted variants", async (t) => {
   rmSync(path("20/changed.png"));
   assert.match(run(), /1 reused, 1 rebuilt, 1 variant generated/);
   assert.ok(existsSync(path("20/changed.png")));
+});
+
+test("CI upgrades the old manifest and invalidates GIFs and stills independently", async (t) => {
+  const { path, run, originals, manifest } = ciImages(t);
+  const image = sharp({
+    create: { width: 30, height: 40, channels: 3, background: "red" },
+  });
+  await image.clone().gif().toFile(path("raw/scene.GIF"));
+  await image.png().toFile(path("raw/photo.png"));
+  assert.match(run(), /0 reused, 2 rebuilt, 8 variants generated/);
+
+  // The legacy settings are fixed, so a future format change may require
+  // rebuilding during the migration. The next run must always be warm.
+  writeFileSync(manifest, readFileSync(originals));
+  assert.match(run(), /Checking 2 images against 2 cached originals/);
+  assert.match(run(), /2 reused, 0 rebuilt/);
+  const gif = path("20/scene.GIF");
+  const still = path("20/photo.png");
+  function changeCachedSettings(change) {
+    const cache = JSON.parse(readFileSync(manifest));
+    change(cache.settings);
+    writeFileSync(manifest, JSON.stringify(cache));
+    for (const file of [gif, still]) utimesSync(file, 1, 1);
+    assert.match(run(), /1 reused, 1 rebuilt, 4 variants generated/);
+  }
+
+  changeCachedSettings((settings) => settings.gif.encode.effort++);
+  assert.ok(statSync(gif).mtimeMs > 1000);
+  assert.equal(statSync(still).mtimeMs, 1000);
+
+  changeCachedSettings((settings) => settings.still.version++);
+  assert.equal(statSync(gif).mtimeMs, 1000);
+  assert.ok(statSync(still).mtimeMs > 1000);
+  assert.match(run(), /2 reused, 0 rebuilt/);
 });
 
 test("local caches upgrade unscaled GIFs once and reuse properly sized frames", async (t) => {

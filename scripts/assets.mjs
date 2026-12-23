@@ -1,6 +1,6 @@
 import { sizes, variants } from "./variants.mjs";
+import settings from "./resize-settings.json" with { type: "json" };
 import {
-  copyFileSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -19,9 +19,9 @@ export const isImage = (name) => /\.(jpe?g|gif|png)$/i.test(name);
 
 // CI restores variants from a different checkout, so compare Git blob IDs
 // instead of timestamps. The manifest stays outside the published image tree.
-function originals(path) {
+function originals(list) {
   const files = new Map();
-  for (const entry of readFileSync(path, "utf8").split("\0")) {
+  for (const entry of list.split("\0")) {
     // git ls-tree -rz separates mode, type and blob ID from the raw path with a tab.
     const tab = entry.indexOf("\t");
     if (tab > 0) files.set(entry.slice(tab + 1), entry.slice(0, tab));
@@ -30,6 +30,27 @@ function originals(path) {
 }
 const manifest = ".photo-manifest";
 
+function readManifest() {
+  const data = readFileSync(manifest, "utf8");
+  if (data.startsWith("{")) {
+    const cached = JSON.parse(data);
+    return { files: new Map(cached.files), settings: cached.settings };
+  }
+  // Only the workflow's pinned pre-migration cache uses a bare git ls-tree
+  // manifest. Keep these settings fixed at the values used by that build.
+  return {
+    files: originals(data),
+    settings: {
+      still: { version: 1, operation: "-resize" },
+      gif: {
+        version: 1,
+        resize: { withoutEnlargement: true },
+        encode: { keepDuplicateFrames: true, effort: 3 },
+      },
+    },
+  };
+}
+
 export async function prepareImages({ changes, watching = false } = {}) {
   let dimensions = {};
   const queue = changes
@@ -37,10 +58,9 @@ export async function prepareImages({ changes, watching = false } = {}) {
     : readdirSync(raw, { recursive: true }).filter(isImage).sort();
   const current =
     !watching && process.env.PHOTO_ORIGINALS
-      ? originals(process.env.PHOTO_ORIGINALS)
+      ? originals(readFileSync(process.env.PHOTO_ORIGINALS, "utf8"))
       : null;
-  const previous =
-    current && existsSync(manifest) ? originals(manifest) : new Map();
+  const previous = current && existsSync(manifest) ? readManifest() : null;
   if (current) {
     // A fallback cache can contain photos that were deleted or renamed.
     for (const size of sizes) {
@@ -62,7 +82,7 @@ export async function prepareImages({ changes, watching = false } = {}) {
   let generated = 0;
   if (current)
     console.log(
-      `Checking ${total} images against ${previous.size} cached originals.`,
+      `Checking ${total} images against ${previous?.files.size ?? 0} cached originals.`,
     );
 
   function clearProgress() {
@@ -101,8 +121,14 @@ export async function prepareImages({ changes, watching = false } = {}) {
         if (changes) unchanged = false;
         if (current)
           unchanged =
-            current.has(name) && current.get(name) === previous.get(name);
-        const result = await variants(root, name, unchanged);
+            current.has(name) &&
+            current.get(name) === previous?.files.get(name);
+        const result = await variants(
+          root,
+          name,
+          unchanged,
+          previous?.settings,
+        );
         dimensions[name] = result.ratio;
         generated += result.generated;
         if (result.generated) rebuilt++;
@@ -125,7 +151,8 @@ export async function prepareImages({ changes, watching = false } = {}) {
     clearInterval(timer);
     clearProgress();
   }
-  if (current) copyFileSync(process.env.PHOTO_ORIGINALS, manifest);
+  if (current)
+    writeFileSync(manifest, JSON.stringify({ files: [...current], settings }));
   if (changes) {
     // Apply only this batch to the latest file. The travel editor can publish
     // its own dimensions while a resize is in flight.
