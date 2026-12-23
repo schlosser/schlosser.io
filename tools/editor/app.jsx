@@ -37,6 +37,7 @@ import {
   Ellipsis,
 } from "lucide-react";
 import { Draft, login, api } from "./session.js";
+import { useDismiss } from "./use-dismiss.js";
 import { Library } from "./library.jsx";
 import { bindGroupDrop, clearFocus, nudgeGroup } from "./groups.js";
 import { start, photoAction, paragraph, place, neighbor } from "./story.js";
@@ -508,25 +509,6 @@ function Format({ d, side, toggle }) {
       )}
     </div>
   );
-}
-
-function useDismiss(open, setOpen, ref) {
-  useEffect(() => {
-    if (!open) return;
-    function dismiss(e) {
-      if (
-        e.key === "Escape" ||
-        (e.type === "pointerdown" && !ref.current?.contains(e.target))
-      )
-        setOpen(false);
-    }
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("keydown", dismiss);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("keydown", dismiss);
-    };
-  }, [open, ref, setOpen]);
 }
 
 function OverlappingEdits({ text }) {

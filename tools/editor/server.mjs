@@ -5,7 +5,8 @@ import { readFileSync, existsSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { workspace } from "./store.mjs";
 import { check } from "./document.mjs";
-import { upload, suggest, hashOK, atomic } from "./images.mjs";
+import { upload, suggest, hashOK, atomic, recordFor } from "./images.mjs";
+import { namingConcurrency } from "./names.mjs";
 
 const page =
   '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Travel editor · schlosser.io</title><link rel="stylesheet" href="/css/style.min.css"><link rel="stylesheet" href="/__editor/editor.css"></head><body><div id="studio"></div><script type="module" src="/__editor/app.js"></script></body></html>';
@@ -144,9 +145,13 @@ export function middleware(server, store = workspace()) {
       );
       if (route === "thumbnail") {
         check(hashOK(input.hash));
-        const image = await readFile(
-          store.dir(input.id) + "/" + input.hash + ".jpg",
-        );
+        const file = store.dir(input.id) + "/" + input.hash;
+        if ((await recordFor(file)).ext === "gif")
+          return send(
+            "image/gif",
+            await readFile(file + (input.large ? "-1200.gif" : "-320.gif")),
+          );
+        const image = await readFile(file + ".jpg");
         return send(
           "image/jpeg",
           input.large
@@ -158,9 +163,11 @@ export function middleware(server, store = workspace()) {
         );
       }
       if (route === "suggest") {
+        check(input.consent === true, "Confirm naming first.");
         check(
-          input.consent === true && naming < 2,
-          "Confirm naming or wait for the current batch.",
+          naming < namingConcurrency,
+          "Naming queue full. Retry in a moment.",
+          429,
         );
         naming++;
         try {

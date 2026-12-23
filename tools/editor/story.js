@@ -316,6 +316,7 @@ export function place(draft, payload, target, zone) {
     g.widths?.splice(index, 0, ...added.map(width));
   }
   replace(tr, tr.mapping.map(pos), node, g);
+  if (!from) draft.clearSelection();
   finish(draft, tr);
 }
 export function photoAction(draft, action, value) {
@@ -458,6 +459,7 @@ export function insert(draft, ids, count = 2, heading = "", at) {
   else tr.insert(index, nodes);
   const end = tr.mapping.map(index);
   tr.setSelection(TextSelection.create(tr.doc, end - 1));
+  draft.clearSelection();
   finish(draft, tr.scrollIntoView());
   draft.editor.view.focus();
 }
