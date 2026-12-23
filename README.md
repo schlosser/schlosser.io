@@ -71,7 +71,9 @@ The [Site workflow](.github/workflows/site.yml) runs lint, formatting checks, te
 
 After a successful build on `main`, the deploy job checks the commit against `main` before downloading the site and again before publishing. If `main` has moved on, the job skips publishing without failing. Once a transfer starts, new pushes let it finish while the next build runs.
 
-The workflow caches resized images with a list of the original files and their Git blob IDs. If the originals change, it restores the latest available cache made with the same asset script and regenerates only changed or missing images. Deleted photos are removed from the restored cache. The `yarn test` step logs how many images were reused and rebuilt. A new asset script or an empty cache requires a full resize.
+The workflow restores resized images and a manifest of Git blob IDs and resize settings. The `yarn images` step removes deleted photos, rebuilds changed or missing variants and reports how many photos it reused. On a cache miss or partial match, the workflow saves the result immediately after that step, before styles, tests and the site build.
+
+[Resize settings](scripts/resize-settings.json) apply separately to GIFs and still images. Changing GIF options only rebuilds GIFs. When a code or tool change affects the output without changing those options, bump the affected format's `version`. Keep the cache paths in the workflow in sync with `sizes`.
 
 ## Pages
 

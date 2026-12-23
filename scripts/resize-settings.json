@@ -1,0 +1,12 @@
+{
+  "sizes": [20, 400, 800, 1600],
+  "still": {
+    "version": 1,
+    "operation": "-resize"
+  },
+  "gif": {
+    "version": 1,
+    "resize": { "withoutEnlargement": true },
+    "encode": { "keepDuplicateFrames": true, "effort": 3 }
+  }
+}

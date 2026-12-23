@@ -17,3 +17,5 @@ export async function styles() {
   ]).process(css, { from: undefined });
   writeFileSync("public/css/style.min.css", result.css);
 }
+
+if (import.meta.main) await styles();
