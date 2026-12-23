@@ -1,5 +1,6 @@
 # JavaScript
 node_modules
+.yarn/install-state.gz
 
 # Jekyll
 _site

@@ -4,28 +4,31 @@ Astro builds the entire site into `dist/`. The web server only needs to serve fi
 
 ## Local development
 
-Install Node 22.23.4 or newer and GraphicsMagick (`brew install graphicsmagick` on macOS). Run the commands from the repository root.
+Install Node 22.23.4 or newer with Corepack. From the repository root, enable Yarn once and install the dependencies with the version pinned in `package.json`.
 
 ```sh
-npm ci
-npm run dev
+corepack enable yarn
+yarn install
+yarn dev
 ```
+
+`yarn dev` checks for GraphicsMagick (`gm`) before preparing images. On macOS, it runs `brew install graphicsmagick` if `gm` is missing. Install Homebrew first or provide `gm` yourself. On other systems, install GraphicsMagick manually (for example, `sudo apt install graphicsmagick` on Ubuntu). Builds and tests also need `gm` but never install it.
 
 The first run generates four sizes for each original. Allow several minutes and about 2 GiB for the cache. Later runs reuse current files. Development watches content, components, styles and data. Restart after manually adding or replacing image files to refresh the cache and dimensions. The travel editor refreshes new images on Apply.
 
-- `npm run lint` checks JavaScript, TypeScript, Astro and MDX.
-- `npm run lint:fix` applies ESLint fixes, including two-space indentation inside `<Photos>`. VS Code also runs ESLint fixes on explicit MDX saves.
-- `npm run format` formats scripts and templates. `npm run format:check` checks without writing. Both exclude authored content to preserve photo rows.
-- `npm run check` checks the Astro components and TypeScript.
-- `npm test` exercises image markup, captions, grid conversion, and error handling.
-- `npm run build` creates a self-contained static site, including the original photos.
-- `npm run preview` serves that build locally.
+- `yarn lint` checks JavaScript, TypeScript, Astro and MDX.
+- `yarn lint:fix` applies ESLint fixes, including two-space indentation inside `<Photos>`. VS Code also runs ESLint fixes on explicit MDX saves.
+- `yarn format` formats scripts and templates. `yarn format:check` checks without writing. Both exclude authored content to preserve photo rows.
+- `yarn check` checks the Astro components and TypeScript.
+- `yarn test` exercises image markup, captions, grid conversion, and error handling.
+- `yarn build` creates a self-contained static site, including the original photos.
+- `yarn preview` serves that build locally.
 
 Niteshift installs the recommended VS Code extensions and selects Niteshift Nite with chat-style YAML colors (Ayu Mirage Unbordered is also installed) for this workspace. If the editor was already open, run **Developer: Reload Window**. Local VS Code users can install the workspace recommendations without changing their theme.
 
 ## Travel editor
 
-Start with `npm run dev`. Browse any collection, choose **New post** or **Drafts** in the bottom toolbar, or choose **Edit this post** on a travel article. You can also visit `/__editor/`. Only travel MDX is editable.
+Start with `yarn dev`. Browse any collection, choose **New post** or **Drafts** in the bottom toolbar, or choose **Edit this post** on a travel article. You can also visit `/__editor/`. Only travel MDX is editable.
 
 The editor trusts a same-origin browser on the local loopback interface. Keep the dev server on a trusted machine. The Niteshift preview also requires a private access code. In that task's terminal run `cat /data/schlosser-travel/access` and paste the result into **Unlock drafts**. Keep the code out of chat and Git. A tab's session lasts 12 hours and expires when the dev server restarts. To rotate access, remove just the access file and restart the service. Other remote origins are denied.
 
@@ -56,7 +59,7 @@ Private files live under `/data/schlosser-travel` on Niteshift or `$XDG_DATA_HOM
 
 ### Production boundary
 
-Only the dev command selects `tools/editor/dev.mjs`. It extends the normal Astro config and adds the toolbar and protected middleware. The editor app bundles on first request. The default build and page layouts have no editor dependency. Run `npm test` for schema round trips, edits, safety, persistence and provider fixtures. Run `npm run build` and `npm run check:dist` to scan the output. CI also moves the editor away before its direct Astro build and checks the final artifact after linking the photo library.
+Only the dev command selects `tools/editor/dev.mjs`. It extends the normal Astro config and adds the toolbar and protected middleware. The editor app bundles on first request. The default build and page layouts have no editor dependency. Run `yarn test` for schema round trips, edits, safety, persistence and provider fixtures. Run `yarn build` and `yarn check:dist` to scan the output. CI also moves the editor away before its direct Astro build and checks the final artifact after linking the photo library.
 
 ## Deployment
 
@@ -64,7 +67,7 @@ The [Site workflow](.github/workflows/site.yml) runs lint, formatting checks, te
 
 After a successful build on `main`, the deploy job checks the commit against `main` before downloading the site and again before publishing. If `main` has moved on, the job skips publishing without failing. Once a transfer starts, new pushes let it finish while the next build runs.
 
-The workflow caches resized images with a list of the original files and their Git blob IDs. If the originals change, it restores the latest available cache made with the same asset script and regenerates only changed or missing images. Deleted photos are removed from the restored cache. The `npm test` step logs how many images were reused and rebuilt. A new asset script or an empty cache requires a full resize.
+The workflow caches resized images with a list of the original files and their Git blob IDs. If the originals change, it restores the latest available cache made with the same asset script and regenerates only changed or missing images. Deleted photos are removed from the restored cache. The `yarn test` step logs how many images were reused and rebuilt. A new asset script or an empty cache requires a full resize.
 
 ## Pages
 

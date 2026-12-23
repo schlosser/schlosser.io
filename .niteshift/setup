@@ -6,11 +6,9 @@ if ! command -v gm >/dev/null; then
   DEBIAN_FRONTEND=noninteractive apt-get install -y graphicsmagick
 fi
 
-if [[ ! -x node_modules/.bin/astro || package-lock.json -nt node_modules/.installed ]]; then
-  npm ci
-  touch node_modules/.installed
-fi
-node scripts/assets.mjs
+corepack enable yarn
+yarn install --immutable
+yarn assets
 
 if command -v openvscode-server >/dev/null; then
   node .niteshift/editor.mjs || echo "Editor setup failed. Retry with node .niteshift/editor.mjs" >&2

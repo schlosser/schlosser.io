@@ -1,6 +1,6 @@
 services:
   - name: web
-    command: npm run dev -- --host 0.0.0.0 --port 3000
+    command: yarn dev --host 0.0.0.0 --port 3000
     port: 3000
     environment:
       - name: __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS

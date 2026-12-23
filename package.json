@@ -1,5 +1,6 @@
 {
   "private": true,
+  "packageManager": "yarn@4.19.0",
   "type": "module",
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",
@@ -16,18 +17,17 @@
     "yaml": "^2.9.1"
   },
   "scripts": {
-    "dev": "node scripts/assets.mjs && astro dev --config tools/editor/dev.mjs",
+    "dev": "node scripts/ensure-gm.mjs && node scripts/assets.mjs && astro dev --config tools/editor/dev.mjs",
     "build": "node scripts/assets.mjs && astro build",
     "check": "astro check",
     "preview": "astro preview",
     "parity": "node scripts/migration/parity.mjs",
-    "test": "node --test scripts/*.test.mjs tools/editor/*.test.mjs",
+    "test": "node scripts/assets.mjs && node --test scripts/*.test.mjs tools/editor/*.test.mjs",
     "assets": "node scripts/assets.mjs",
-    "pretest": "node scripts/assets.mjs",
     "lint": "eslint src scripts tools/editor *.mjs .niteshift/*.mjs",
     "format": "prettier --write \"*.mjs\" \"{src,scripts,.niteshift}/**/*.{ts,mjs,astro}\" \"tools/editor/**/*.{mjs,js,jsx,css}\"",
     "format:check": "prettier --check \"*.mjs\" \"{src,scripts,.niteshift}/**/*.{ts,mjs,astro}\" \"tools/editor/**/*.{mjs,js,jsx,css}\"",
-    "lint:fix": "npm run lint -- --fix",
+    "lint:fix": "yarn lint --fix",
     "check:dist": "node tools/editor/isolation.mjs"
   },
   "engines": {
@@ -60,7 +60,12 @@
     "typescript-eslint": "^8.76.0",
     "unified": "^11.0.5"
   },
-  "overrides": {
+  "dependenciesMeta": {
+    "esbuild": {
+      "built": true
+    }
+  },
+  "resolutions": {
     "css-what": "8.1.0"
   }
 }
