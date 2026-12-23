@@ -12,10 +12,11 @@ yarn install
 yarn dev
 ```
 
-`yarn dev` checks for GraphicsMagick (`gm`) before preparing images. On macOS, it runs `brew install graphicsmagick` if `gm` is missing. Install Homebrew first or provide `gm` yourself. On other systems, install GraphicsMagick manually (for example, `sudo apt install graphicsmagick` on Ubuntu). Builds and tests also need `gm` but never install it.
+`yarn dev` and `yarn images` check for GraphicsMagick (`gm`) before preparing images. On macOS, they run `brew install graphicsmagick` if `gm` is missing. Install Homebrew first or provide `gm` yourself. On other systems, install GraphicsMagick manually (for example, `sudo apt install graphicsmagick` on Ubuntu). Builds and tests also need `gm` but never install it.
 
 The first run generates four sizes for each original. Allow several minutes and about 2 GiB for the cache. Later runs reuse current files. Development watches content, components, styles and data. Restart after manually adding or replacing image files to refresh the cache and dimensions. The travel editor refreshes new images on Apply.
 
+- `yarn images` prepares photos and updates their dimensions without starting the server. It shows how many originals are done, how many needed resizing, elapsed time and the longest-running image. If interrupted, run it again to reuse completed sizes.
 - `yarn lint` checks JavaScript, TypeScript, Astro and MDX.
 - `yarn lint:fix` applies ESLint fixes, including two-space indentation inside `<Photos>`. VS Code also runs ESLint fixes on explicit MDX saves.
 - `yarn format` formats scripts and templates. `yarn format:check` checks without writing. Both exclude authored content to preserve photo rows.

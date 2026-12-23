@@ -14,6 +14,41 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import sharp from "sharp";
 
+test("image-only runs report progress and reuse sizes without building CSS", async (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "images-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, "_img/res/raw"), { recursive: true });
+  mkdirSync(join(cwd, "public"));
+  await sharp({
+    create: { width: 4, height: 2, channels: 3, background: "red" },
+  })
+    .png()
+    .toFile(join(cwd, "_img/res/raw/photo.png"));
+
+  const run = () =>
+    execFileSync(
+      process.execPath,
+      [resolve("scripts/assets.mjs"), "--images-only"],
+      {
+        cwd,
+        encoding: "utf8",
+        env: { ...process.env, PHOTO_ORIGINALS: "" },
+      },
+    );
+  const output = run();
+  assert.match(output, /Images: 0\/1 .*photo\.png/);
+  assert.match(output, /1\/1 done, 0 reused, 1 rebuilt, 4 variants generated/);
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(cwd, "src/generated/ratios.json"))),
+    {
+      "photo.png": 2,
+    },
+  );
+  assert.ok(existsSync(join(cwd, "public/img/res/800/photo.png")));
+  assert.ok(!existsSync(join(cwd, "public/css")));
+  assert.match(run(), /1\/1 done, 1 reused, 0 rebuilt, 0 variants generated/);
+});
+
 test("CI reuses only matching images and drops deleted variants", async (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "photos-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));

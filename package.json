@@ -24,6 +24,7 @@
     "parity": "node scripts/migration/parity.mjs",
     "test": "node scripts/assets.mjs && node --test scripts/*.test.mjs tools/editor/*.test.mjs",
     "assets": "node scripts/assets.mjs",
+    "images": "node scripts/ensure-gm.mjs && node scripts/assets.mjs --images-only",
     "lint": "eslint src scripts tools/editor *.mjs .niteshift/*.mjs",
     "format": "prettier --write \"*.mjs\" \"{src,scripts,.niteshift}/**/*.{ts,mjs,astro}\" \"tools/editor/**/*.{mjs,js,jsx,css}\"",
     "format:check": "prettier --check \"*.mjs\" \"{src,scripts,.niteshift}/**/*.{ts,mjs,astro}\" \"tools/editor/**/*.{mjs,js,jsx,css}\"",

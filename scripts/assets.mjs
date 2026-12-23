@@ -10,7 +10,7 @@ import {
   existsSync,
   symlinkSync,
 } from "node:fs";
-import { styles } from "./styles.mjs";
+
 const root = "_img/res";
 const dimensions = {};
 const queue = readdirSync(root + "/raw", { recursive: true })
@@ -46,29 +46,63 @@ if (current) {
   }
 }
 const total = queue.length;
+const active = new Set();
+const started = Date.now();
+let completed = 0;
 let rebuilt = 0;
 let generated = 0;
 if (current)
   console.log(
     `Checking ${total} images against ${previous.size} cached originals.`,
   );
+
+function clearProgress() {
+  if (!process.stdout.isTTY) return;
+  process.stdout.cursorTo(0);
+  process.stdout.clearLine(0);
+}
+
+function progress() {
+  // The oldest active image stays visible if a conversion takes a long time.
+  const name = active.values().next().value;
+  const seconds = Math.floor((Date.now() - started) / 1000);
+  const status = `Images: ${completed}/${total} · ${rebuilt} rebuilt · ${seconds}s · `;
+  if (!process.stdout.isTTY) return console.log(status + name);
+
+  clearProgress();
+  const width = process.stdout.columns - 1;
+  const label =
+    status.length + name.length > width ? name.split("/").pop() : name;
+  process.stdout.write((status + label).slice(0, width));
+}
+
 async function worker() {
   while (queue.length) {
     const name = queue.pop();
+    active.add(name);
     const unchanged =
       current && current.has(name) && current.get(name) === previous.get(name);
     const result = await variants(root, name, !!current, unchanged);
+    active.delete(name);
+    completed++;
     dimensions[name] = result.ratio;
     generated += result.generated;
     if (result.generated) rebuilt++;
-    if (current && result.generated && rebuilt % 200 === 0)
-      console.log(`Rebuilt ${rebuilt} images so far.`);
   }
 }
-await Promise.all(Array.from({ length: 4 }, worker));
+
+const workers = Array.from({ length: 4 }, worker);
+if (total) progress();
+const timer = setInterval(progress, process.stdout.isTTY ? 500 : 5000);
+try {
+  await Promise.all(workers);
+} finally {
+  clearInterval(timer);
+  clearProgress();
+}
 if (current) copyFileSync(process.env.PHOTO_ORIGINALS, manifest);
 console.log(
-  `Images: ${total - rebuilt} reused, ${rebuilt} rebuilt, ${generated} variant${generated === 1 ? "" : "s"} generated.`,
+  `Images: ${completed}/${total} done, ${total - rebuilt} reused, ${rebuilt} rebuilt, ${generated} variant${generated === 1 ? "" : "s"} generated.`,
 );
 mkdirSync("src/generated", { recursive: true });
 writeFileSync(
@@ -76,4 +110,7 @@ writeFileSync(
   JSON.stringify(dimensions, Object.keys(dimensions).sort()),
 );
 if (!existsSync("public/img")) symlinkSync("../_img", "public/img", "dir");
-await styles();
+if (!process.argv.includes("--images-only")) {
+  const { styles } = await import("./styles.mjs");
+  await styles();
+}
